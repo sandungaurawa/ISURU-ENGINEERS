@@ -1,8 +1,13 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #f4f1ed;
+  --foreground: #262321;
+  --brand-charcoal: #282727;
+  --brand-brown: #8a4a3a;
+  --brand-brown-dark: #6f392e;
+  --brand-sand: #ede7df;
+  --brand-line: #d8d0c5;
 }
 
 @theme inline {
@@ -12,15 +17,62 @@
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
 body {
   background: var(--background);
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
+}
+
+#quotation-print-sheet,
+#invoice-print-sheet {
+  display: none;
+}
+
+@page {
+  size: A4;
+  margin: 14mm;
+}
+
+@media print {
+  html,
+  body {
+    background: #fff !important;
+    color: #111 !important;
+  }
+
+  body * {
+    visibility: hidden !important;
+  }
+
+  #quotation-print-sheet,
+  #quotation-print-sheet *,
+  #invoice-print-sheet,
+  #invoice-print-sheet * {
+    visibility: visible !important;
+  }
+
+  #quotation-print-sheet,
+  #invoice-print-sheet {
+    position: fixed;
+    inset: 0;
+    display: block !important;
+    width: 100%;
+    min-height: 297mm;
+    background: #fff !important;
+    color: #111 !important;
+  }
+
+  .invoice-letterhead img {
+    width: 100% !important;
+    max-height: 38mm;
+    object-fit: contain;
+    object-position: top left;
+  }
+
+  #invoice-print-sheet table,
+  #invoice-print-sheet tr,
+  #invoice-print-sheet td,
+  #invoice-print-sheet th {
+    break-inside: avoid;
+  }
 }
