@@ -4,7 +4,7 @@ import { getCurrentUser } from '@/lib/auth/session'
 
 export async function GET() {
   try {
-    const user = await getCurrentUser()
+    const user = await getCurrentUser({ allowTemporaryPassword: true })
 
     if (!user) {
       return NextResponse.json(

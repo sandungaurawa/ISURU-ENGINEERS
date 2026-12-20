@@ -1,5 +1,6 @@
 
 import { NextResponse } from 'next/server'
+import bcrypt from 'bcryptjs'
 import { getCurrentUser } from '@/lib/auth/session'
 import { supabaseAdmin } from '@/lib/supabase/admin'
 
@@ -25,11 +26,48 @@ export async function GET(request: Request) {
       )
     }
 
-    const view = new URL(request.url).searchParams.get('view')
+    const params = new URL(request.url).searchParams
+    const view = params.get('view')
+    if (view === 'audit') {
+      if (currentUser.must_change_password) {
+        return NextResponse.json({ error: 'Change your password first.' }, { status: 403 })
+      }
+      const before = params.get('before')
+      const action = params.get('action')
+      const actor = params.get('actor')?.trim()
+      const date = params.get('date')
+      const start = new Date(date + 'T00:00:00+05:30')
+      if (date && (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(start.getTime()) ||
+          new Date(date + 'T00:00:00Z').toISOString().slice(0, 10) !== date)) {
+        return NextResponse.json({ error: 'Invalid date.' }, { status: 400 })
+      }
+      if (action && !/^[a-z_]{1,40}$/.test(action)) {
+        return NextResponse.json({ error: 'Invalid action.' }, { status: 400 })
+      }
+      function fetchEvents(legacy: boolean) {
+        const columns = 'id, occurred_at, actor_username, target_username, target_id, action'
+        let events = supabaseAdmin.from('admin_account_audit')
+          .select(legacy ? columns : columns + ', target_label, old_values, new_values')
+          .order('id', { ascending: false }).limit(21)
+        if (action) events = events.eq('action', action)
+        if (actor) events = events.eq('actor_username', actor)
+        if (date) events = events.gte('occurred_at', start.toISOString())
+          .lt('occurred_at', new Date(start.getTime() + 86400000).toISOString())
+        if (before && /^\d+$/.test(before)) events = events.lt('id', before)
+        return events
+      }
+      const result = await fetchEvents(false)
+      const legacy = result.error?.code === '42703'
+      const { data, error } = legacy ? await fetchEvents(true) : result
+      if (error) return NextResponse.json({ error: 'Unable to load audit log.' }, { status: 500 })
+      return NextResponse.json({ entries: data.slice(0, 20), more: data.length > 20, legacy },
+        { headers: { 'Cache-Control': 'private, no-store' } })
+    }
 
     let query = supabaseAdmin
       .from('app_users')
       .select('id, full_name, username, role, status, created_at')
+      .is('deleted_at', null)
       .order('created_at', { ascending: false })
 
     // Default view: pending users only
@@ -61,6 +99,9 @@ export async function GET(request: Request) {
 
 export async function PATCH(request: Request) {
   try {
+    if (new URL(request.url).searchParams.get('view') === 'audit') {
+      return NextResponse.json({ error: 'Read only.' }, { status: 405, headers: { Allow: 'GET' } })
+    }
     if (!isSameOrigin(request)) {
       return NextResponse.json(
         { error: 'Invalid request origin' },
@@ -91,6 +132,31 @@ export async function PATCH(request: Request) {
       )
     }
 
+    if (body.action !== undefined) {
+      const { action, password } = body
+      if (currentUser.must_change_password || currentUser.id === userId.toLowerCase()) {
+        return NextResponse.json({ error: 'Action not allowed.' }, { status: 403 })
+      }
+      if (action !== 'reset_password' && action !== 'delete_account') {
+        return NextResponse.json({ error: 'Unknown action.' }, { status: 400 })
+      }
+      if (action === 'reset_password' && (typeof password !== 'string' ||
+          password.trim().length < 8 || bcrypt.truncates(password))) {
+        return NextResponse.json({ error: 'Use at least 8 characters and at most 72 UTF-8 bytes.' }, { status: 400 })
+      }
+      const { data, error } = await supabaseAdmin.rpc('admin_account_action', {
+        p_actor: currentUser.id,
+        p_target: userId,
+        p_action: action,
+        p_hash: action === 'reset_password' ? await bcrypt.hash(password, 12) : null,
+      })
+      if (error || data !== 'ok') {
+        return NextResponse.json({ error: 'Account action failed. Refresh and try again.' },
+          { status: error ? 500 : data === 'forbidden' ? 403 : 409 })
+      }
+      return NextResponse.json({ success: true })
+    }
+
     if (!allowedRoles.includes(role)) {
       return NextResponse.json(
         { error: 'Invalid role' },
@@ -106,7 +172,7 @@ export async function PATCH(request: Request) {
     }
 
     // Prevent changing your own account
-    if (userId === currentUser.id) {
+    if (userId.toLowerCase() === currentUser.id) {
       return NextResponse.json(
         { error: 'You cannot modify your own account' },
         { status: 400 }
@@ -117,6 +183,7 @@ export async function PATCH(request: Request) {
     const { data: targetUser, error: fetchError } = await supabaseAdmin
       .from('app_users')
       .select('id, role, status')
+      .is('deleted_at', null)
       .eq('id', userId)
       .maybeSingle()
 
@@ -217,6 +284,7 @@ export async function PATCH(request: Request) {
     const { data: updatedUser, error: updateError } = await supabaseAdmin
       .from('app_users')
       .update(updateData)
+      .is('deleted_at', null)
       .eq('id', userId)
       .select('id, full_name, username, role, status')
       .single()

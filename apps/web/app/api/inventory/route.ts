@@ -56,6 +56,11 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ materials: [] })
     }
 
+    const racks=new Map<string,string>()
+    if(searchParams.get('racks')==='true'){
+      const result=await supabaseAdmin.from('products').select('id,stock_rack').in('id',products.map(p=>p.id)).not('stock_rack','is',null)
+      for(const p of result.data??[])racks.set(p.id,p.stock_rack)
+    }
     const { data: balances, error: balancesError } = await supabaseAdmin
       .from('inventory_balances')
       .select('product_id, quantity')
@@ -82,6 +87,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       materials: products.map((product) => ({
         ...product,
+        rack:racks.get(product.id),
         current_stock: balanceByProduct.get(product.id) ?? 0,
       })),
     })

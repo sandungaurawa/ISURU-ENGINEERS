@@ -155,7 +155,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: error.message }, { status: 403 })
       }
 
-      console.error('Scrap sales POST database error:', error)
+      console.error('Scrap sales POST database error:', error.code, error.message)
       return NextResponse.json(
         { error: 'Failed to record scrap sale.' },
         { status: 500 }

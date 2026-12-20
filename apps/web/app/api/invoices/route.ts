@@ -1,3 +1,4 @@
+import { validPayment, recordPayment, withBank } from '@/lib/payments'
 import { connection, NextRequest, NextResponse } from 'next/server'
 import { getCurrentUser } from '@/lib/auth/session'
 import { supabaseAdmin } from '@/lib/supabase/admin'
@@ -5,7 +6,6 @@ import { supabaseAdmin } from '@/lib/supabase/admin'
 const managerRoles = ['admin', 'manager']
 const uuidPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-const paymentMethods = ['CASH', 'BANK_TRANSFER', 'CARD', 'CHEQUE', 'OTHER'] as const
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -83,13 +83,13 @@ export async function GET() {
   try {
     const { user, response } = await getAuthorizedUser()
     if (response || !user) return response
-    const { data, error } = await supabaseAdmin
+    const { data, error } = await withBank(fields => supabaseAdmin
       .from('invoices')
       .select(
-        'id, invoice_number, job_id, customer_id, invoice_date, due_date, status, subtotal, discount_amount, total_amount, paid_amount, currency, notes, created_at, jobs(job_code, title, customers(name, phone, email, address)), invoice_items(id, description, quantity, unit, unit_price, line_total), invoice_payments(id, amount, payment_date, payment_method, reference_number, notes, created_at), invoice_events(id, event_type, details, created_at)'
+        `id, invoice_number, job_id, customer_id, invoice_date, due_date, status, subtotal, discount_amount, total_amount, paid_amount, currency, notes, created_at, jobs(job_code, title, customers(name, phone, email, address)), invoice_items(id, description, quantity, unit, unit_price, line_total), invoice_payments(id, amount, payment_date, payment_method, ${fields} reference_number, notes, created_at), invoice_events(id, event_type, details, created_at)`
       )
       .order('invoice_date', { ascending: false })
-      .limit(500)
+      .limit(500))
     if (error) {
       console.error('Invoices GET database error:', error)
       return NextResponse.json(
@@ -150,8 +150,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: 'Enter a valid payment amount and date.' }, { status: 400 })
       }
       if (
-        typeof body.payment_method !== 'string' ||
-        !paymentMethods.includes(body.payment_method as (typeof paymentMethods)[number])
+        !validPayment(body)
       ) {
         return NextResponse.json({ error: 'Select a valid payment method.' }, { status: 400 })
       }
@@ -160,8 +159,7 @@ export async function POST(request: NextRequest) {
       if (!reference.valid || !notes.valid) {
         return NextResponse.json({ error: 'Payment reference or notes exceed the allowed length.' }, { status: 400 })
       }
-      const { data, error } = await supabaseAdmin.rpc(
-        'record_workshop_invoice_payment',
+      const { data, error } = await recordPayment('invoice', body,
         {
           p_invoice_id: body.invoice_id,
           p_amount: body.amount,

@@ -195,9 +195,18 @@ export async function GET(request: NextRequest) {
         .filter((entry): entry is NonNullable<typeof entry> => entry !== null)
     )
 
+    const sources = new Map<string,{source:string;opening_piece:boolean}>()
+    if (items?.length && searchParams.get('sources')==='true' && managerRoles.includes(user.role)){
+      const {data,error}=await supabaseAdmin.rpc('stock_sources',{p_ids:items.map(item=>item.id)})
+      if(error && error.code!=='PGRST202')return NextResponse.json({error:'Unable to trace receipts.'},{status:500})
+      for(const row of data??[])sources.set(row.piece_id,row)
+    }
     return NextResponse.json({
       items: (items ?? []).map((item) => ({
         ...item,
+        source:sources.get(item.id)?.source,
+        reserved:reservedItemsById.has(item.id),
+        item_type:sources.get(item.id)?.opening_piece?'OFFCUT':item.item_type,
         parent_inventory_code: item.parent_item_id
           ? parentCodes.get(item.parent_item_id) ?? null
           : null,

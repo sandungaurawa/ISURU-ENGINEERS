@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { purchaseSettings } from '@/lib/purchase';
 import { getCurrentUser } from '@/lib/auth/session';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 
@@ -216,25 +217,6 @@ export async function GET(request: Request) {
 
         const productIds = products.map((product) => product.id);
 
-        // Load actual inventory balances
-        const { data: balances, error: balanceError } =
-            await supabaseAdmin
-                .from('inventory_balances')
-                .select('product_id, quantity')
-                .in('product_id', productIds);
-
-        if (balanceError) {
-            console.error(
-                'Inventory balances GET error:',
-                balanceError
-            );
-
-            return NextResponse.json(
-                { message: 'Failed to load inventory balances' },
-                { status: 500 }
-            );
-        }
-
         const categoryIds = [
             ...new Set(
                 products
@@ -259,68 +241,24 @@ export async function GET(request: Request) {
             ),
         ];
 
-        let categories: { id: string; name: string }[] = [];
+        const [balanceResult, categoryResult, subcategoryResult, sizeResult] = await Promise.all([
+            supabaseAdmin.from('inventory_balances').select('product_id, quantity').in('product_id', productIds),
+            categoryIds.length ? supabaseAdmin.from('categories').select('id, name').in('id', categoryIds) : null,
+            subcategoryIds.length ? supabaseAdmin.from('subcategories').select('id, name').in('id', subcategoryIds) : null,
+            standardSizeIds.length ? supabaseAdmin.from('standard_material_sizes').select('id, size_name').in('id', standardSizeIds) : null,
+        ]);
 
-        if (categoryIds.length > 0) {
-            const { data, error } = await supabaseAdmin
-                .from('categories')
-                .select('id, name')
-                .in('id', categoryIds);
-
-            if (error) {
-                console.error('Categories GET error:', error);
-
-                return NextResponse.json(
-                    { message: 'Failed to load categories' },
-                    { status: 500 }
-                );
-            }
-
-            categories = data || [];
+        const lookupError = balanceResult.error || categoryResult?.error ||
+            subcategoryResult?.error || sizeResult?.error;
+        if (lookupError) {
+            console.error('Material lookup failed:', lookupError);
+            return NextResponse.json({ message: 'Failed to load material details' }, { status: 500 });
         }
 
-        let subcategories: { id: string; name: string }[] = [];
-
-        if (subcategoryIds.length > 0) {
-            const { data, error } = await supabaseAdmin
-                .from('subcategories')
-                .select('id, name')
-                .in('id', subcategoryIds);
-
-            if (error) {
-                console.error('Subcategories GET error:', error);
-
-                return NextResponse.json(
-                    { message: 'Failed to load subcategories' },
-                    { status: 500 }
-                );
-            }
-
-            subcategories = data || [];
-        }
-
-        let standardSizes: {
-            id: string;
-            size_name: string;
-        }[] = [];
-
-        if (standardSizeIds.length > 0) {
-            const { data, error } = await supabaseAdmin
-                .from('standard_material_sizes')
-                .select('id, size_name')
-                .in('id', standardSizeIds);
-
-            if (error) {
-                console.error('Standard sizes GET error:', error);
-
-                return NextResponse.json(
-                    { message: 'Failed to load standard material sizes' },
-                    { status: 500 }
-                );
-            }
-
-            standardSizes = data || [];
-        }
+        const balances = balanceResult.data;
+        const categories = categoryResult?.data ?? [];
+        const subcategories = subcategoryResult?.data ?? [];
+        const standardSizes = sizeResult?.data ?? [];
 
         const balanceMap = new Map(
             (balances || []).map((item) => [
@@ -524,6 +462,10 @@ export async function POST(request: Request) {
 
         const standardSize = sizeSelection.standardSize;
 
+        const purchase = body.purchase_unit ? purchaseSettings(body) : null;
+        if (body.purchase_unit && !purchase) {
+            return NextResponse.json({ message: 'Check purchase unit, quantity and price.' }, { status: 400 });
+        }
         const productData = {
             sku: sku.trim(),
             name: name.trim(),
@@ -552,10 +494,9 @@ export async function POST(request: Request) {
             // Length and its unit are stored separately.
             length: standardSize?.length_value ?? length ?? null,
 
-            length_unit:
-                standardSize?.length_unit ??
-                length_unit ??
-                null,
+            length_unit: standardSize?.length_value != null
+                ? standardSize.length_unit
+                : length_unit ?? null,
 
             dimension_unit:
                 standardSize?.dimension_unit ||
@@ -563,6 +504,7 @@ export async function POST(request: Request) {
                 'inch',
 
             cost_price: cost_price ?? 0,
+            ...purchase,
             selling_price: selling_price ?? 0,
             reorder_level: reorder_level ?? 0,
 
@@ -573,10 +515,14 @@ export async function POST(request: Request) {
         const { data, error } = await supabaseAdmin
             .from('products')
             .insert(productData)
+            .setHeader('x-workshop-actor', user.id)
             .select()
             .single();
 
         if (error) {
+            if (purchase && error.code === 'PGRST204') {
+                return NextResponse.json({ message: 'Apply the purchase units SQL migration first.' }, { status: 503 });
+            }
             if (error.code === '23505') {
                 return NextResponse.json(
                     {
@@ -915,11 +861,10 @@ export async function PATCH(request: Request) {
                 updateData.height = standardSize.height ?? null;
                 updateData.diameter = standardSize.diameter ?? null;
 
-                updateData.length =
-                    standardSize.length_value ?? null;
-
-                updateData.length_unit =
-                    standardSize.length_unit ?? null;
+                if (standardSize.length_value != null) {
+                    updateData.length = standardSize.length_value;
+                    updateData.length_unit = standardSize.length_unit;
+                }
 
                 updateData.dimension_unit =
                     standardSize.dimension_unit;
@@ -951,16 +896,29 @@ export async function PATCH(request: Request) {
                 updateData.description.trim() || null;
         }
 
+        if ('purchase_unit' in updates) {
+            const purchase = updates.purchase_unit === null
+                ? { purchase_unit: null, units_per_purchase: 1, purchase_price: null }
+                : purchaseSettings(updates);
+            if (!purchase) {
+                return NextResponse.json({ message: 'Check purchase unit, quantity and price.' }, { status: 400 });
+            }
+            Object.assign(updateData, purchase);
+        }
         updateData.updated_at = new Date().toISOString();
 
         const { data, error } = await supabaseAdmin
             .from('products')
             .update(updateData)
+            .setHeader('x-workshop-actor', user.id)
             .eq('id', id)
             .select()
             .single();
 
         if (error) {
+            if ('purchase_unit' in updateData && error.code === 'PGRST204') {
+                return NextResponse.json({ message: 'Apply the purchase units SQL migration first.' }, { status: 503 });
+            }
             if (error.code === '23505') {
                 return NextResponse.json(
                     {

@@ -1,5 +1,6 @@
 'use client'
 
+import { formatLength } from '@/lib/length'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { useLanguage } from '../i18n/language'
 
@@ -592,9 +593,9 @@ export default function MaterialReservationsManagement({
                       <input
                         id={`reservation-quantity-${index}`}
                         type="number"
-                        min="0.001"
+                        min={material.unit === 'Piece' ? 1 : 0.001}
                         max={material.current_stock}
-                        step="0.001"
+                        step={material.unit === 'Piece' ? 1 : 0.001}
                         required={Boolean(material)}
                         value={line.quantity}
                         onChange={(event) =>
@@ -693,7 +694,7 @@ export default function MaterialReservationsManagement({
                               <span className="text-xs text-gray-500">
                                 {piece.item_type}
                                 {piece.current_length
-                                  ? ` · ${formatQuantity(piece.current_length, language)} ${piece.length_unit ?? ''}`
+                                  ? ` · ${formatLength(Number(piece.current_length), piece.length_unit)}`
                                   : ''}
                               </span>
                             </span>
@@ -812,7 +813,7 @@ export default function MaterialReservationsManagement({
                         </span>
                         <span className="ml-2 text-gray-500">
                           {item.inventory_code
-                            ? `${item.inventory_code}${item.length ? ` · ${formatQuantity(item.length, language)} ${item.length_unit ?? ''}` : ''}`
+                            ? `${item.inventory_code}${item.length ? ` · ${formatLength(Number(item.length), item.length_unit)}` : ''}`
                             : `${formatQuantity(item.reserved_quantity, language)} ${item.unit}`}
                         </span>
                       </div>
@@ -875,9 +876,9 @@ export default function MaterialReservationsManagement({
                             <input
                               id={`release-${item.id}`}
                               type="number"
-                              min="0.001"
+                              min={item.unit === 'Piece' ? 1 : 0.001}
                               max={item.remaining_quantity}
-                              step="0.001"
+                              step={item.unit === 'Piece' ? 1 : 0.001}
                               value={releaseQuantities[item.id] ?? ''}
                               onChange={(event) =>
                                 setReleaseQuantities((current) => ({

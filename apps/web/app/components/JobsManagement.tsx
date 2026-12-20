@@ -1,5 +1,8 @@
 'use client'
 
+import CustomerAdvances from './CustomerAdvances'
+import JobDetails from './JobDetails'
+
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { useLanguage } from '../i18n/language'
 
@@ -10,7 +13,7 @@ type JobStatus =
   | 'COMPLETED'
   | 'CANCELLED'
 
-type Job = {
+export type Job = {
   id: string
   job_code: string
   title: string
@@ -86,7 +89,7 @@ const emptyForm: JobForm = {
   notes: '',
 }
 const inputClass =
-  'w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100'
+  'w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-(--brand-brown) focus:ring-2 focus:ring-blue-100'
 const labelClass = 'mb-1.5 block text-sm font-medium text-gray-700'
 const pageSize = 50
 
@@ -101,15 +104,19 @@ function formatLkr(value: number) {
 
 export default function JobsManagement({
   userRole,
+  initialSearch = '',
 }: {
   userRole: string
+  initialSearch?: string
 }) {
   const { t } = useLanguage()
+  const [advanceJob, setAdvanceJob] = useState<string | null>(null)
+  const [selected, setSelected] = useState<Job | null>(null)
   const canManage = ['admin', 'manager'].includes(userRole.toLowerCase())
   const [jobs, setJobs] = useState<Job[]>([])
   const [customers, setCustomers] = useState<CustomerOption[]>([])
   const [jobTypes, setJobTypes] = useState<JobTypeOption[]>([])
-  const [search, setSearch] = useState('')
+  const [search, setSearch] = useState(initialSearch)
   const [statusFilter, setStatusFilter] = useState('')
   const [page, setPage] = useState(1)
   const [total, setTotal] = useState(0)
@@ -288,18 +295,20 @@ export default function JobsManagement({
 
   return (
     <div className="space-y-6">
+      {canManage && selected && <JobDetails job={selected} close={() => setSelected(null)} />}
+      {advanceJob !== null && <CustomerAdvances initialJob={advanceJob} close={() => setAdvanceJob(null)} />}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">{t('Jobs / Projects')}</h1>
           <p className="mt-1 text-sm text-gray-500">
-            Track workshop work by customer, job type, dates, status, and estimate.
+            {t('Track workshop work by customer, job type, dates, status, and estimate.')}
           </p>
         </div>
         {canManage && (
           <button
             type="button"
             onClick={openAddModal}
-            className="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-700"
+            className="rounded-lg bg-(--brand-brown) px-5 py-2.5 text-sm font-semibold text-white hover:bg-(--brand-brown-dark)"
           >
             + {t('Create Job')}
           </button>
@@ -353,7 +362,7 @@ export default function JobsManagement({
         </select>
       </div>
 
-      <section className="overflow-hidden rounded-xl border border-gray-200 bg-white">
+      <section className="work-directory overflow-hidden rounded-xl border border-(--brand-line) bg-white shadow-sm">
         <div className="border-b border-gray-200 px-5 py-4">
           <h2 className="font-semibold text-gray-900">{t('Workshop jobs')}</h2>
           <p className="mt-1 text-xs text-gray-500">{total} job(s) found</p>
@@ -375,14 +384,14 @@ export default function JobsManagement({
             <table className="w-full min-w-[980px] text-left text-sm">
               <thead className="bg-gray-50 text-xs uppercase text-gray-500">
                 <tr>
-                  <th className="px-5 py-3">Job</th>
-                  <th className="px-5 py-3">Customer</th>
-                  <th className="px-5 py-3">Type</th>
-                  <th className="px-5 py-3">Due date</th>
-                  <th className="px-5 py-3">Estimate</th>
-                  <th className="px-5 py-3">Status</th>
+                  <th className="px-5 py-3">{t('Job')}</th>
+                  <th className="px-5 py-3">{t('Customer')}</th>
+                  <th className="px-5 py-3">{t('Type')}</th>
+                  <th className="px-5 py-3">{t('Due date')}</th>
+                  <th className="px-5 py-3">{t('Estimate')}</th>
+                  <th className="px-5 py-3">{t('Status')}</th>
                   {canManage && (
-                    <th className="px-5 py-3 text-right">Actions</th>
+                    <th className="px-5 py-3 text-right">{t('Actions')}</th>
                   )}
                 </tr>
               </thead>
@@ -392,8 +401,14 @@ export default function JobsManagement({
                     <td className="px-5 py-4">
                       <p className="font-semibold text-gray-900">{job.title}</p>
                       <p className="mt-1 text-xs text-gray-500">{job.job_code}</p>
+                      {canManage && (
+                        <button type="button" aria-haspopup="dialog" onClick={() => setSelected(job)}
+                          className="mt-2 rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-semibold text-(--brand-brown) hover:bg-gray-50">
+                          {t('Job details')} →
+                        </button>
+                      )}
                     </td>
-                    <td className="px-5 py-4 text-gray-700">
+                    <td data-label={t('Customer')} className="px-5 py-4 text-gray-700">
                       <p>{job.customer_name}</p>
                       {job.customer_code && (
                         <p className="mt-1 text-xs text-gray-500">
@@ -401,16 +416,16 @@ export default function JobsManagement({
                         </p>
                       )}
                     </td>
-                    <td className="px-5 py-4 text-gray-700">
+                    <td data-label={t('Type')} className="px-5 py-4 text-gray-700">
                       {job.job_type_name}
                     </td>
-                    <td className="px-5 py-4 text-gray-600">
+                    <td data-label={t('Due date')} className="px-5 py-4 text-gray-600">
                       {job.due_date || '—'}
                     </td>
-                    <td className="px-5 py-4 text-gray-700">
+                    <td data-label={t('Estimate')} className="px-5 py-4 text-gray-700">
                       {formatLkr(Number(job.estimated_amount))}
                     </td>
-                    <td className="px-5 py-4">
+                    <td data-label={t('Status')} className="px-5 py-4">
                       <span
                         className={`rounded-full px-3 py-1 text-xs font-medium ${statusStyles[job.status]}`}
                       >
@@ -418,7 +433,11 @@ export default function JobsManagement({
                       </span>
                     </td>
                     {canManage && (
-                      <td className="px-5 py-4 text-right">
+                      <td data-actions="" className="px-5 py-4 text-right">
+                        <button type="button" onClick={() => setAdvanceJob(job.id)}
+                          className="mr-4 whitespace-nowrap font-semibold text-(--brand-brown) hover:underline">
+                          {t('Customer advances')}
+                        </button>
                         <button
                           type="button"
                           onClick={() => openEditModal(job)}
@@ -683,7 +702,7 @@ export default function JobsManagement({
                     customers.length === 0 ||
                     jobTypes.length === 0
                   }
-                  className="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+                  className="rounded-lg bg-(--brand-brown) px-5 py-2.5 text-sm font-semibold text-white hover:bg-(--brand-brown-dark) disabled:opacity-50"
                 >
                   {saving
                     ? t('Saving...')

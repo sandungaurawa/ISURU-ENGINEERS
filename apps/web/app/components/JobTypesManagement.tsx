@@ -1,5 +1,6 @@
 'use client'
 
+import { useLanguage } from '../i18n/language'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 
 type JobType = {
@@ -18,13 +19,14 @@ type JobTypeForm = {
 
 const emptyForm: JobTypeForm = { name: '', description: '' }
 const inputClass =
-  'w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100'
+  'w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-(--brand-brown) focus:ring-2 focus:ring-blue-100'
 
 export default function JobTypesManagement({
   userRole,
 }: {
   userRole: string
 }) {
+  const { t } = useLanguage()
   const canManage = ['admin', 'manager'].includes(userRole.toLowerCase())
   const [jobTypes, setJobTypes] = useState<JobType[]>([])
   const [search, setSearch] = useState('')
@@ -189,18 +191,18 @@ export default function JobTypesManagement({
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Job Types</h1>
+          <h1 className="text-2xl font-bold text-gray-900">{t('Job Types')}</h1>
           <p className="mt-1 text-sm text-gray-500">
-            Manage the types of fabrication and repair work handled by the workshop.
+            {t('Manage the types of fabrication and repair work handled by the workshop.')}
           </p>
         </div>
         {canManage && (
           <button
             type="button"
             onClick={openAddModal}
-            className="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-700"
+            className="rounded-lg bg-(--brand-brown) px-5 py-2.5 text-sm font-semibold text-white hover:bg-(--brand-brown-dark)"
           >
-            + Add Job Type
+            + {t('Add Job Type')}
           </button>
         )}
       </div>
@@ -259,9 +261,9 @@ export default function JobTypesManagement({
         )}
       </div>
 
-      <section className="overflow-hidden rounded-xl border border-gray-200 bg-white">
+      <section className="work-directory overflow-hidden rounded-xl border border-(--brand-line) bg-white shadow-sm">
         <div className="border-b border-gray-200 px-5 py-4">
-          <h2 className="font-semibold text-gray-900">Job type directory</h2>
+          <h2 className="font-semibold text-gray-900">{t('Job type directory')}</h2>
           <p className="mt-1 text-xs text-gray-500">
             {jobTypes.length} job type(s) found
           </p>
@@ -283,11 +285,11 @@ export default function JobTypesManagement({
             <table className="w-full min-w-[600px] text-left text-sm">
               <thead className="bg-gray-50 text-xs uppercase text-gray-500">
                 <tr>
-                  <th className="px-5 py-3">Name</th>
-                  <th className="px-5 py-3">Description</th>
-                  <th className="px-5 py-3">Status</th>
+                  <th className="px-5 py-3">{t('Name')}</th>
+                  <th className="px-5 py-3">{t('Description')}</th>
+                  <th className="px-5 py-3">{t('Status')}</th>
                   {canManage && (
-                    <th className="px-5 py-3 text-right">Actions</th>
+                    <th className="px-5 py-3 text-right">{t('Actions')}</th>
                   )}
                 </tr>
               </thead>
@@ -297,10 +299,10 @@ export default function JobTypesManagement({
                     <td className="px-5 py-4 font-semibold text-gray-900">
                       {jobType.name}
                     </td>
-                    <td className="px-5 py-4 text-gray-600">
+                    <td data-label={t('Description')} className="px-5 py-4 text-gray-600">
                       {jobType.description || '—'}
                     </td>
-                    <td className="px-5 py-4">
+                    <td data-label={t('Status')} className="px-5 py-4">
                       <span
                         className={`rounded-full px-3 py-1 text-xs font-medium ${
                           jobType.is_active
@@ -312,7 +314,7 @@ export default function JobTypesManagement({
                       </span>
                     </td>
                     {canManage && (
-                      <td className="px-5 py-4">
+                      <td data-actions="" className="px-5 py-4">
                         <div className="flex justify-end gap-3">
                           <button
                             type="button"
@@ -434,7 +436,7 @@ export default function JobTypesManagement({
                 <button
                   type="submit"
                   disabled={saving}
-                  className="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+                  className="rounded-lg bg-(--brand-brown) px-5 py-2.5 text-sm font-semibold text-white hover:bg-(--brand-brown-dark) disabled:opacity-50"
                 >
                   {saving
                     ? 'Saving...'

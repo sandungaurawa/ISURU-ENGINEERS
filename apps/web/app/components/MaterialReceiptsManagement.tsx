@@ -1,8 +1,13 @@
 'use client'
 
+import { formatLength } from '@/lib/length'
+import LengthInput from './LengthInput'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 
 type Product = {
+  purchase_unit?: string | null
+  units_per_purchase?: number
+  purchase_price?: number | null
   id: string
   sku: string
   name: string
@@ -28,6 +33,7 @@ type ReceiptLine = {
   length: number | null
   length_unit: string | null
   unit_cost: number
+  notes?: string | null
   product_name: string
   product_sku: string
   tracking_method: 'INDIVIDUAL' | 'BULK'
@@ -92,13 +98,16 @@ function formatLkr(value: number) {
 }
 
 export default function MaterialReceiptsManagement({
-  userRole,
+  userRole, initialProduct,
 }: {
+  initialProduct?:string
   userRole: string
 }) {
   const [products, setProducts] = useState<Product[]>([])
   const [suppliers, setSuppliers] = useState<Supplier[]>([])
   const [receipts, setReceipts] = useState<Receipt[]>([])
+  const [rack,setRack]=useState('')
+  const [kind,setKind]=useState('purchase')
   const [supplierId, setSupplierId] = useState('')
   const [referenceNumber, setReferenceNumber] = useState('')
   const [notes, setNotes] = useState('')
@@ -154,6 +163,8 @@ export default function MaterialReceiptsManagement({
       try {
         const data = await loadData()
         if (!cancelled) {
+          const selected=data.products.find(p=>p.id===initialProduct)
+          if(selected)setLines([{...emptyLine,product_id:selected.id,unit_cost:String(selected.purchase_price??selected.cost_price??0),length:selected.length?String(selected.length):'',length_unit:selected.length_unit||selected.dimension_unit||''}])
           setProducts(data.products)
           setSuppliers(data.suppliers)
           setReceipts(data.receipts)
@@ -176,7 +187,7 @@ export default function MaterialReceiptsManagement({
     return () => {
       cancelled = true
     }
-  }, [loadData])
+  }, [loadData,initialProduct])
 
   function updateLine(index: number, patch: Partial<ReceiptLineForm>) {
     setLines((current) =>
@@ -190,8 +201,8 @@ export default function MaterialReceiptsManagement({
     const product = products.find((item) => item.id === productId)
     updateLine(index, {
       product_id: productId,
-      unit_cost: product ? String(product.cost_price ?? 0) : '0',
-      length: product?.length ? String(product.length) : '',
+      unit_cost: kind==='cut' ? '' : product ? String(product.purchase_price ?? product.cost_price ?? 0) : '0',
+      length: kind!=='cut'&&product?.length ? String(product.length) : '',
       length_unit:
         product?.length_unit || product?.dimension_unit || '',
     })
@@ -208,6 +219,7 @@ export default function MaterialReceiptsManagement({
         const product = products.find((item) => item.id === line.product_id)
         if (!product) throw new Error('Choose a material for every receipt line.')
 
+        if(kind==='cut'&&(product.tracking_method!=='INDIVIDUAL'||!line.length))throw Error('Choose individual stock and enter the actual cut length.')
         const quantity = Number(line.quantity)
         const unitCost = Number(line.unit_cost)
         const length = line.length.trim() ? Number(line.length) : undefined
@@ -217,7 +229,7 @@ export default function MaterialReceiptsManagement({
           quantity <= 0 ||
           (product.tracking_method === 'INDIVIDUAL' &&
             (!Number.isInteger(quantity) || quantity > 500)) ||
-          !Number.isFinite(unitCost) ||
+          !line.unit_cost.trim() || !Number.isFinite(unitCost) ||
           unitCost < 0 ||
           (length !== undefined &&
             (!Number.isFinite(length) || length <= 0))
@@ -229,6 +241,11 @@ export default function MaterialReceiptsManagement({
           product_id: product.id,
           quantity,
           unit_cost: unitCost,
+          ...(product.purchase_unit ? {
+            purchase_unit: product.purchase_unit,
+            units_per_purchase: product.units_per_purchase,
+            stock_unit: product.unit,
+          } : {}),
           ...(product.tracking_method === 'INDIVIDUAL' && length !== undefined
             ? {
                 length,
@@ -246,9 +263,10 @@ export default function MaterialReceiptsManagement({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          rack:rack.trim(),opening:kind!=='purchase',cut_piece:kind==='cut',
           supplier_id: supplierId || null,
           reference_number: referenceNumber.trim() || null,
-          notes: notes.trim() || null,
+          notes: [kind==='purchase'?'':kind==='cut'?'[Opening stock · cut pieces]':'[Opening stock]',rack.trim()?'Location · '+rack.trim():'',notes.trim()].filter(Boolean).join(' · ')||null,
           lines: payloadLines,
         }),
       })
@@ -258,6 +276,8 @@ export default function MaterialReceiptsManagement({
         throw new Error(result.error || 'Failed to post material receipt.')
       }
 
+      setRack('')
+      setKind('purchase')
       setSupplierId('')
       setReferenceNumber('')
       setNotes('')
@@ -381,9 +401,9 @@ export default function MaterialReceiptsManagement({
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-gray-900">Material Receipts</h1>
+        <h1 className="text-2xl font-bold text-gray-900">Add Stock</h1>
         <p className="mt-1 text-sm text-gray-500">
-          Record material arriving from suppliers and update stock with an audit trail.
+          Record a delivery or count what is already in the workshop. No job is needed.
         </p>
       </div>
 
@@ -435,52 +455,9 @@ export default function MaterialReceiptsManagement({
                 disabled={saving}
               />
             </div>
-            <div>
-              <label htmlFor="correction-length" className={labelClass}>
-                Correct length per piece
-              </label>
-              <input
-                id="correction-length"
-                type="number"
-                min="0.001"
-                max="1000000"
-                step="any"
-                required
-                value={correctionDraft.length}
-                onChange={(event) =>
-                  setCorrectionDraft({
-                    ...correctionDraft,
-                    length: event.target.value,
-                  })
-                }
-                className={inputClass}
-                disabled={saving}
-              />
-            </div>
-            <div>
-              <label htmlFor="correction-length-unit" className={labelClass}>
-                Length unit
-              </label>
-              <select
-                id="correction-length-unit"
-                required
-                value={correctionDraft.lengthUnit}
-                onChange={(event) =>
-                  setCorrectionDraft({
-                    ...correctionDraft,
-                    lengthUnit: event.target.value,
-                  })
-                }
-                className={inputClass}
-                disabled={saving}
-              >
-                <option value="">Select unit</option>
-                <option value="Feet">Feet</option>
-                <option value="Meter">Meter</option>
-                <option value="mm">mm</option>
-                <option value="cm">cm</option>
-                <option value="inch">inch</option>
-              </select>
+            <div className="sm:col-span-2">
+              <LengthInput label="Correct length per piece" value={correctionDraft.length} unit={correctionDraft.lengthUnit}
+                disabled={saving} required change={(length,lengthUnit)=>setCorrectionDraft({...correctionDraft,length,lengthUnit})} />
             </div>
             <div>
               <label htmlFor="correction-cost" className={labelClass}>
@@ -529,7 +506,22 @@ export default function MaterialReceiptsManagement({
         onSubmit={handleSubmit}
         className="space-y-5 rounded-xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6"
       >
-        <h2 className="text-lg font-semibold text-gray-900">Record a receipt</h2>
+        <div className="grid gap-4 sm:grid-cols-2">
+        <label className={labelClass}>Stock source<select className={inputClass} value={kind} disabled={saving} onChange={e=>{
+ const next=e.target.value
+ if(kind==='cut'||next==='cut'){
+ setLines(old=>old.map(line=>{
+ const product=products.find(p=>p.id===line.product_id)
+ if(next==='cut'&&product?.tracking_method==='BULK')return {...emptyLine}
+ return {...line,length:next==='cut'||!product?.length?'':String(product.length),
+ length_unit:product?.length_unit||product?.dimension_unit||'',
+ unit_cost:next==='cut'?'':String(product?.purchase_price??product?.cost_price??0)}
+ }))
+ }
+ setKind(next)
+}}><option value="purchase">New purchase</option><option value="opening">Opening stock · full bars or supplies</option><option value="cut">Opening stock · cut pieces</option></select></label>
+        <label className={labelClass}>Rack / location (optional)<input className={inputClass} value={rack} disabled={saving} maxLength={80} onChange={e=>setRack(e.target.value)} placeholder="e.g. Rack C"/></label></div>
+        {kind!=='purchase'&&<p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Only count stock not already recorded. Enter the value per piece for job costing. This will not create an expense. {kind==='cut'&&'Use a separate line for each length.'}</p>}
 
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
@@ -570,6 +562,9 @@ export default function MaterialReceiptsManagement({
           {lines.map((line, index) => {
             const product = products.find((item) => item.id === line.product_id)
             const individual = product?.tracking_method === 'INDIVIDUAL'
+            const pack = product?.purchase_unit
+            const factor = Number(product?.units_per_purchase ?? 1)
+            const whole = individual || !!pack || product?.unit === 'Piece'
 
             return (
               <div
@@ -589,9 +584,9 @@ export default function MaterialReceiptsManagement({
                     disabled={saving || loading}
                   >
                     <option value="">Select material</option>
-                    {products.map((item) => (
+                    {products.filter(item=>kind!=='cut'||item.tracking_method==='INDIVIDUAL').map((item) => (
                       <option key={item.id} value={item.id}>
-                        {item.sku} — {item.name} ({item.tracking_method})
+                        {item.sku} — {item.name} ({item.tracking_method==='INDIVIDUAL'?'pieces':item.unit})
                       </option>
                     ))}
                   </select>
@@ -604,14 +599,14 @@ export default function MaterialReceiptsManagement({
 
                 <div>
                   <label htmlFor={`receipt-quantity-${index}`} className={labelClass}>
-                    {individual ? 'Pieces' : `Quantity (${product?.unit || 'unit'})`}
+                    {individual ? 'Pieces' : `Quantity (${pack || product?.unit || 'unit'})`}
                   </label>
                   <input
                     id={`receipt-quantity-${index}`}
                     type="number"
-                    min={individual ? 1 : 0.001}
+                    min={whole ? 1 : 0.001}
                     max={individual ? 500 : 10000000}
-                    step={individual ? 1 : 'any'}
+                    step={whole ? 1 : 'any'}
                     required
                     value={line.quantity}
                     onChange={(event) =>
@@ -624,7 +619,7 @@ export default function MaterialReceiptsManagement({
 
                 <div>
                   <label htmlFor={`receipt-cost-${index}`} className={labelClass}>
-                    {individual ? 'Cost per piece (LKR)' : 'Cost per unit (LKR)'}
+                    {individual ? 'Cost per piece (LKR)' : `Cost per ${pack || product?.unit || 'unit'} (LKR)`}
                   </label>
                   <input
                     id={`receipt-cost-${index}`}
@@ -641,47 +636,18 @@ export default function MaterialReceiptsManagement({
                   />
                 </div>
 
+                {pack && product && (
+                  <div className="col-span-full rounded-lg bg-gray-50 p-3 text-sm text-gray-700">
+                    <strong>{line.quantity || 0} {pack} × {factor} = {Number((Number(line.quantity) * factor).toFixed(3))} {product.unit}</strong>
+                    <p>{formatLkr(Number(line.unit_cost) * Number(line.quantity))} total · LKR {Number((Number(line.unit_cost) / factor).toFixed(8))} per {product.unit}</p>
+                    <p className="text-xs">Future issues use this unit cost. For a different pack size, update Materials first.</p>
+                  </div>
+                )}
                 {individual && (
-                  <>
-                    <div>
-                      <label htmlFor={`receipt-length-${index}`} className={labelClass}>
-                        Piece length (optional)
-                      </label>
-                      <input
-                        id={`receipt-length-${index}`}
-                        type="number"
-                        min="0.001"
-                        step="any"
-                        value={line.length}
-                        onChange={(event) =>
-                          updateLine(index, { length: event.target.value })
-                        }
-                        className={inputClass}
-                        disabled={saving}
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor={`receipt-length-unit-${index}`} className={labelClass}>
-                        Length unit
-                      </label>
-                      <select
-                        id={`receipt-length-unit-${index}`}
-                        value={line.length_unit}
-                        onChange={(event) =>
-                          updateLine(index, { length_unit: event.target.value })
-                        }
-                        className={inputClass}
-                        disabled={saving || !line.length}
-                      >
-                        <option value="">Use material size</option>
-                        <option value="Feet">Feet</option>
-                        <option value="Meter">Meter</option>
-                        <option value="mm">mm</option>
-                        <option value="cm">cm</option>
-                        <option value="inch">inch</option>
-                      </select>
-                    </div>
-                  </>
+                  <div className="md:col-span-2">
+                    <LengthInput required={kind==='cut'} label={kind==='cut'?'Actual cut length':'Piece length (optional)'} value={line.length} unit={line.length_unit}
+                      disabled={saving} change={(length,length_unit)=>updateLine(index,{length,length_unit})} />
+                  </div>
                 )}
 
                 {lines.length > 1 && (
@@ -727,8 +693,9 @@ export default function MaterialReceiptsManagement({
             disabled={saving || correctionDraft !== null || lines.length >= 100}
             className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
           >
-            Add material line
+            + Another material or length
           </button>
+          <strong className="text-sm text-gray-900">Total · {formatLkr(lines.reduce((sum,line)=>sum+Number(line.quantity)*Number(line.unit_cost),0))}</strong>
           <button
             type="submit"
             disabled={
@@ -737,9 +704,9 @@ export default function MaterialReceiptsManagement({
               correctionDraft !== null ||
               products.length === 0
             }
-            className="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+            className="rounded-lg bg-(--brand-brown) px-5 py-2.5 text-sm font-semibold text-white hover:bg-(--brand-brown-dark) disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {saving ? 'Posting receipt…' : 'Post receipt'}
+            {saving ? 'Saving…' : kind==='purchase'?'Save purchase':'Save opening stock'}
           </button>
         </div>
         {products.length === 0 && !loading && (
@@ -792,10 +759,11 @@ export default function MaterialReceiptsManagement({
                         ? 'piece(s)'
                         : item.unit}
                       {item.length
-                        ? ` · ${item.length} ${item.length_unit ?? ''} each`
+                        ? ` · ${formatLength(Number(item.length), item.length_unit)} each`
                         : ''}
                       {' · '}
                       {formatLkr(Number(item.unit_cost) || 0)} per unit
+                      {item.notes && <div className="text-xs text-gray-500">{item.notes}</div>}
                     </li>
                   ))}
                 </ul>

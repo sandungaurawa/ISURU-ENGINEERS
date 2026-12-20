@@ -93,6 +93,10 @@ private val adminModules = listOf(
 
 private data class AdminModule(val id: String, val title: String, val apiPath: String)
 
+private fun visibleModules(role: String?) = adminModules.filter {
+    it.id != "expenses" || role == "admin" || role == "manager"
+}
+
 private val isuruLightColors = lightColorScheme(
     primary = Color(0xFF8A4A3A),
     onPrimary = Color(0xFFFFFFFF),
@@ -143,8 +147,8 @@ class MainActivity : ComponentActivity() {
                             selectedJob = state.jobs.firstOrNull { it.id == selectedJobId },
                             selectedModule = selectedModuleId,
                             onOpenModule = { id ->
-                                selectedModuleId = id
-                                adminModules.firstOrNull { it.id == id }?.let { module ->
+                                visibleModules(state.account?.role).firstOrNull { it.id == id }?.let { module ->
+                                    selectedModuleId = id
                                     viewModel.openModule(module.title, module.apiPath)
                                 }
                             },
@@ -358,12 +362,13 @@ private fun WorkshopHome(
                     onSetSupplierActive = onSetSupplierActive,
                 )
                 "more" -> {
-                    if (selectedModule == null) {
-                        MoreModulesScreen(onOpenModule)
+                    val modules = visibleModules(state.account?.role)
+                    val module = modules.firstOrNull { it.id == selectedModule }
+                    if (module == null) {
+                        MoreModulesScreen(modules, onOpenModule)
                     } else {
-                        val module = adminModules.firstOrNull { it.id == selectedModule }
                         AdminModuleDetailScreen(
-                            title = module?.title ?: "Admin module",
+                            title = module.title,
                             state = state,
                             onBack = onBackFromModule,
                         )
@@ -1208,7 +1213,7 @@ private fun SupplierEditorDialog(
 }
 
 @Composable
-private fun MoreModulesScreen(onOpenModule: (String) -> Unit) {
+private fun MoreModulesScreen(modules: List<AdminModule>, onOpenModule: (String) -> Unit) {
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         Text("Admin modules", style = MaterialTheme.typography.headlineSmall)
         Text("All workshop management modules")
@@ -1217,7 +1222,7 @@ private fun MoreModulesScreen(onOpenModule: (String) -> Unit) {
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            items(adminModules, key = AdminModule::id) { module ->
+            items(modules, key = AdminModule::id) { module ->
                 Card(
                     modifier = Modifier.fillMaxWidth().clickable { onOpenModule(module.id) },
                 ) {

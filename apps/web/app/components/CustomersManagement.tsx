@@ -39,7 +39,7 @@ const emptyForm: CustomerForm = {
 }
 
 const inputClass =
-  'w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100'
+  'w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-(--brand-brown) focus:ring-2 focus:ring-blue-100'
 
 const labelClass = 'mb-1.5 block text-sm font-medium text-gray-700'
 
@@ -227,7 +227,7 @@ export default function CustomersManagement({
           <button
             type="button"
             onClick={openAddModal}
-            className="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-700"
+            className="rounded-lg bg-(--brand-brown) px-5 py-2.5 text-sm font-semibold text-white hover:bg-(--brand-brown-dark)"
           >
             + {t('Add Customer')}
           </button>
@@ -282,7 +282,7 @@ export default function CustomersManagement({
         )}
       </div>
 
-      <section className="overflow-hidden rounded-xl border border-gray-200 bg-white">
+      <section className="work-directory overflow-hidden rounded-xl border border-(--brand-line) bg-white shadow-sm">
         <div className="border-b border-gray-200 px-5 py-4">
           <h2 className="font-semibold text-gray-900">{t('Customer directory')}</h2>
           <p className="mt-1 text-xs text-gray-500">
@@ -328,16 +328,16 @@ export default function CustomersManagement({
                         </p>
                       )}
                     </td>
-                    <td className="px-5 py-4 capitalize text-gray-600">
+                    <td data-label={t('Type')} className="px-5 py-4 capitalize text-gray-600">
                       {t(customer.customer_type === 'individual' ? 'Individual' : 'Business')}
                     </td>
-                    <td className="px-5 py-4 text-gray-600">
+                    <td data-label={t('Phone')} className="px-5 py-4 text-gray-600">
                       {customer.phone || '—'}
                     </td>
-                    <td className="px-5 py-4 text-gray-600">
+                    <td data-label={t('Email')} className="px-5 py-4 text-gray-600">
                       {customer.email || '—'}
                     </td>
-                    <td className="px-5 py-4">
+                    <td data-label={t('Status')} className="px-5 py-4">
                       <span
                         className={`rounded-full px-3 py-1 text-xs font-medium ${
                           customer.is_active
@@ -349,7 +349,7 @@ export default function CustomersManagement({
                       </span>
                     </td>
                     {canManage && (
-                      <td className="px-5 py-4">
+                      <td data-actions="" className="px-5 py-4">
                         <div className="flex justify-end gap-3">
                           <button
                             type="button"
@@ -518,7 +518,7 @@ export default function CustomersManagement({
                 <button
                   type="submit"
                   disabled={saving}
-                  className="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+                  className="rounded-lg bg-(--brand-brown) px-5 py-2.5 text-sm font-semibold text-white hover:bg-(--brand-brown-dark) disabled:opacity-50"
                 >
                   {saving
                     ? 'Saving...'

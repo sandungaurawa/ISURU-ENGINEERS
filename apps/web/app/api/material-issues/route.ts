@@ -284,6 +284,16 @@ export async function GET(request: NextRequest) {
       )
     }
 
+    // A cut consumes the original piece without creating a usage line.
+    // A previously returned piece may have been cut on a later issue.
+    for (const item of items ?? []) {
+      if (item.inventory_item_id &&
+          inventoryCodesById.get(item.inventory_item_id)?.status === 'CONSUMED' &&
+          !returnedQuantityByIssueItemId.get(item.id)) {
+        consumedQuantityByIssueItemId.set(item.id, Number(item.quantity))
+      }
+    }
+
     const itemsByTransaction = new Map<string, typeof items>()
 
     for (const item of items ?? []) {

@@ -1,6 +1,6 @@
-
 'use client'
 
+import { UserPlus, RefreshCw, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
 type PendingUser = {
@@ -22,9 +22,10 @@ type CreatedUser = {
 
 const roles = ['admin', 'manager', 'cashier', 'staff']
 
-export default function AdminUserManagement() {
+export default function AdminUserManagement({ heading }: { heading: React.ReactNode }) {
   const [users, setUsers] = useState<PendingUser[]>([])
   const [selectedRoles, setSelectedRoles] = useState<Record<string, string>>({})
+  const [loadFailed, setLoadFailed] = useState(false)
   const [loading, setLoading] = useState(true)
   const [processingId, setProcessingId] = useState<string | null>(null)
   const [message, setMessage] = useState('')
@@ -50,7 +51,10 @@ export default function AdminUserManagement() {
     if (parts.length < 2) return ''
 
     const firstName = parts[0]
-    const initials = parts.slice(1).map((name) => name[0]).join('')
+    const initials = parts
+      .slice(1)
+      .map((name) => name[0])
+      .join('')
 
     return `${firstName}.${initials}`
   })()
@@ -68,6 +72,7 @@ export default function AdminUserManagement() {
         throw new Error(result.error || 'Unable to load users.')
       }
 
+      setLoadFailed(false)
       setUsers(result.users || [])
 
       const roleMap: Record<string, string> = {}
@@ -78,9 +83,8 @@ export default function AdminUserManagement() {
 
       setSelectedRoles(roleMap)
     } catch (error) {
-      setMessage(
-        error instanceof Error ? error.message : 'Something went wrong.'
-      )
+      setLoadFailed(true)
+      setMessage(error instanceof Error ? error.message : 'Something went wrong.')
       setSuccess(false)
     } finally {
       setLoading(false)
@@ -91,54 +95,55 @@ export default function AdminUserManagement() {
   useEffect(() => {
     let cancelled = false
 
-    fetch('/api/admin/users')
-      .then(async (response) => {
-        const result = await response.json()
+    const refresh = () =>
+      fetch('/api/admin/users')
+        .then(async (response) => {
+          const result = await response.json()
 
-        if (!response.ok) {
-          throw new Error(result.error || 'Unable to load users.')
-        }
+          if (!response.ok) {
+            throw new Error(result.error || 'Unable to load users.')
+          }
 
-        return result
-      })
-      .then((result) => {
-        if (cancelled) return
+          return result
+        })
+        .then((result) => {
+          if (cancelled) return
 
-        const pendingUsers: PendingUser[] = result.users || []
-        setUsers(pendingUsers)
+          const pendingUsers: PendingUser[] = result.users || []
+          setLoadFailed(false)
+          setUsers(pendingUsers)
 
-        const roleMap: Record<string, string> = {}
+          const roleMap: Record<string, string> = {}
 
-        for (const user of pendingUsers) {
-          roleMap[user.id] = user.role
-        }
+          for (const user of pendingUsers) {
+            roleMap[user.id] = user.role
+          }
 
-        setSelectedRoles(roleMap)
-      })
-      .catch((error) => {
-        if (cancelled) return
+          setSelectedRoles(roleMap)
+        })
+        .catch((error) => {
+          if (cancelled) return
 
-        setMessage(
-          error instanceof Error ? error.message : 'Something went wrong.'
-        )
-        setSuccess(false)
-      })
-      .finally(() => {
-        if (!cancelled) {
-          setLoading(false)
-        }
-      })
+          setLoadFailed(true)
+          setMessage(error instanceof Error ? error.message : 'Something went wrong.')
+          setSuccess(false)
+        })
+        .finally(() => {
+          if (!cancelled) {
+            setLoading(false)
+          }
+        })
 
+    refresh()
+    window.addEventListener('pending-account-deleted', refresh)
     return () => {
+      window.removeEventListener('pending-account-deleted', refresh)
       cancelled = true
     }
   }, [])
 
   // Approve / Reject user
-  async function updateUser(
-    userId: string,
-    status: 'approved' | 'rejected'
-  ) {
+  async function updateUser(userId: string, status: 'approved' | 'rejected') {
     const selectedRole = selectedRoles[userId] || 'staff'
 
     const confirmation =
@@ -171,16 +176,13 @@ export default function AdminUserManagement() {
         throw new Error(result.error || 'Unable to update user.')
       }
 
-      setUsers((current) =>
-        current.filter((user) => user.id !== userId)
-      )
+      setUsers((current) => current.filter((user) => user.id !== userId))
 
       setMessage(result.message)
       setSuccess(true)
+      window.dispatchEvent(new Event('user-directory-updated'))
     } catch (error) {
-      setMessage(
-        error instanceof Error ? error.message : 'Something went wrong.'
-      )
+      setMessage(error instanceof Error ? error.message : 'Something went wrong.')
       setSuccess(false)
     } finally {
       setProcessingId(null)
@@ -198,9 +200,7 @@ export default function AdminUserManagement() {
 
     try {
       if (!generatedUsername) {
-        throw new Error(
-          'Please enter at least two names using English letters.'
-        )
+        throw new Error('Please enter at least two names using English letters.')
       }
 
       if (password.length < 8) {
@@ -228,14 +228,13 @@ export default function AdminUserManagement() {
       setCreatedUser(result.user)
       setMessage(result.message)
       setSuccess(true)
+      window.dispatchEvent(new Event('user-directory-updated'))
 
       setFullName('')
       setPassword('')
       setRole('staff')
     } catch (error) {
-      setMessage(
-        error instanceof Error ? error.message : 'Something went wrong.'
-      )
+      setMessage(error instanceof Error ? error.message : 'Something went wrong.')
       setSuccess(false)
     } finally {
       setCreating(false)
@@ -243,20 +242,11 @@ export default function AdminUserManagement() {
   }
 
   return (
-    <section className="mt-8 space-y-8">
-
+    <section className="space-y-5">
       {/* Create User Section */}
-      <div className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
-
+      <div>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-xl font-semibold text-gray-900">
-              Create New User
-            </h2>
-            <p className="mt-1 text-sm text-gray-500">
-              Create an approved account directly.
-            </p>
-          </div>
+          {heading}
 
           <button
             type="button"
@@ -266,19 +256,21 @@ export default function AdminUserManagement() {
               setSuccess(false)
               setCreatedUser(null)
             }}
-            className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+            aria-expanded={showCreateForm}
+            className="flex items-center gap-2 rounded-lg bg-(--brand-brown) px-4 py-2 text-sm font-semibold text-white hover:bg-(--brand-brown-dark)"
           >
-            {showCreateForm ? 'Close Form' : '+ Create User'}
+            {showCreateForm ? <X size={17} /> : <UserPlus size={17} />}
+            {showCreateForm ? 'Close Form' : 'Create User'}
           </button>
         </div>
 
         {showCreateForm && (
-          <form onSubmit={createUser} className="mt-6 space-y-5">
-
+          <form
+            onSubmit={createUser}
+            className="mt-5 rounded-2xl border border-(--brand-line) bg-white p-5 shadow-sm grid gap-4 md:grid-cols-2"
+          >
             <div>
-              <label className="mb-2 block text-sm font-medium text-gray-700">
-                Full Name
-              </label>
+              <label className="mb-2 block text-sm font-medium text-gray-700">Full Name</label>
 
               <input
                 type="text"
@@ -288,7 +280,7 @@ export default function AdminUserManagement() {
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 placeholder="Enter full name"
-                className="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none focus:border-blue-500"
+                className="w-full rounded-lg border border-(--brand-line) px-4 py-3 outline-none focus:border-(--brand-brown)"
               />
             </div>
 
@@ -297,25 +289,23 @@ export default function AdminUserManagement() {
                 Generated Username
               </label>
 
-              <div className="rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 font-medium text-blue-700">
+              <div className="rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 font-medium text-(--brand-brown-dark)">
                 {generatedUsername || 'Enter full name'}
               </div>
 
               <p className="mt-1 text-xs text-gray-500">
-                Username will be generated automatically. If it already
-                exists, the system will generate another unique username.
+                Username will be generated automatically. If it already exists, the system will
+                generate another unique username.
               </p>
             </div>
 
             <div>
-              <label className="mb-2 block text-sm font-medium text-gray-700">
-                Assign Role
-              </label>
+              <label className="mb-2 block text-sm font-medium text-gray-700">Assign Role</label>
 
               <select
                 value={role}
                 onChange={(e) => setRole(e.target.value)}
-                className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3"
+                className="w-full rounded-lg border border-(--brand-line) bg-white px-4 py-3"
               >
                 {roles.map((item) => (
                   <option key={item} value={item}>
@@ -339,7 +329,7 @@ export default function AdminUserManagement() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Enter temporary password"
-                className="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none focus:border-blue-500"
+                className="w-full rounded-lg border border-(--brand-line) px-4 py-3 outline-none focus:border-(--brand-brown)"
               />
 
               <p className="mt-1 text-xs text-gray-500">
@@ -350,39 +340,30 @@ export default function AdminUserManagement() {
             <button
               type="submit"
               disabled={creating || !generatedUsername}
-              className="w-full rounded-lg bg-green-600 px-4 py-3 font-semibold text-white hover:bg-green-700 disabled:opacity-50"
+              className="md:col-span-2 rounded-lg bg-(--brand-brown) px-4 py-3 font-semibold text-white hover:bg-(--brand-brown-dark) disabled:opacity-50"
             >
               {creating ? 'Creating User...' : 'Create Account'}
             </button>
-
           </form>
         )}
 
         {createdUser && (
           <div className="mt-5 rounded-lg border border-green-200 bg-green-50 p-4">
-            <h3 className="font-semibold text-green-800">
-              Account Created Successfully!
-            </h3>
+            <h3 className="font-semibold text-green-800">Account Created Successfully!</h3>
 
-            <p className="mt-3 text-sm text-gray-700">
-              Full Name: {createdUser.full_name}
-            </p>
+            <p className="mt-3 text-sm text-gray-700">Full Name: {createdUser.full_name}</p>
 
             <p className="mt-1 text-sm text-gray-700">
               Username: <strong>{createdUser.username}</strong>
             </p>
 
-            <p className="mt-1 text-sm text-gray-700">
-              Role: {createdUser.role}
-            </p>
+            <p className="mt-1 text-sm text-gray-700">Role: {createdUser.role}</p>
 
-            <p className="mt-1 text-sm text-gray-700">
-              Status: {createdUser.status}
-            </p>
+            <p className="mt-1 text-sm text-gray-700">Status: {createdUser.status}</p>
 
             <p className="mt-3 text-xs text-green-800">
-              Please securely share the temporary password with the user.
-              It is not displayed again here.
+              Please securely share the temporary password with the user. It is not displayed again
+              here.
             </p>
           </div>
         )}
@@ -390,9 +371,7 @@ export default function AdminUserManagement() {
         {message && (
           <div
             className={`mt-4 rounded-lg p-3 text-sm ${
-              success
-                ? 'bg-green-50 text-green-700'
-                : 'bg-red-50 text-red-700'
+              success ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'
             }`}
           >
             {message}
@@ -401,68 +380,51 @@ export default function AdminUserManagement() {
       </div>
 
       {/* Pending Approvals */}
-      <div className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
-
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+      <div className="rounded-xl border border-(--brand-line) bg-white p-5 shadow-sm sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-xl font-semibold text-gray-900">
-              Pending User Approvals
-            </h2>
-
-            <p className="mt-1 text-sm text-gray-500">
-              Review and manage registration requests.
-            </p>
+            <h2 className="text-xl font-semibold text-(--brand-charcoal)">Pending User Approvals</h2>
+            <p className="mt-1 text-sm text-gray-500">Review and manage registration requests.</p>
           </div>
-
           <button
             onClick={loadUsers}
             disabled={loading}
-            className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+            aria-label="Refresh approvals"
+            className="flex items-center gap-2 rounded-lg border border-(--brand-line) px-4 py-2 text-sm font-medium text-(--brand-brown) hover:bg-(--brand-sand) disabled:opacity-50"
           >
+            <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
             Refresh
           </button>
         </div>
-
-        <div className="mb-4">
-          <span className="text-sm text-gray-600">
-            Pending registrations:{' '}
-            <strong className="text-gray-900">{users.length}</strong>
-          </span>
+        <div role="status" className="mt-6 text-sm text-gray-600">
+          {loading ? 'Loading registrations...' : loadFailed ? (
+            <p className="text-red-700">Could not load registrations. Select Refresh to try again.</p>
+          ) : (
+            <>
+              <p>Pending registrations: <strong className="text-gray-900">{users.length}</strong></p>
+              {users.length === 0 && (
+                <div className="mt-4 rounded-lg bg-stone-50 px-4 py-8 text-center">
+                  <p className="text-base font-medium text-(--brand-charcoal)">No pending registrations</p>
+                  <p className="mt-1">New registration requests will appear here.</p>
+                </div>
+              )}
+            </>
+          )}
         </div>
-
-        {loading ? (
-          <p className="py-6 text-center text-gray-500">
-            Loading users...
-          </p>
-        ) : users.length === 0 ? (
-          <div className="rounded-lg bg-gray-50 p-8 text-center">
-            <p className="font-medium text-gray-700">
-              No pending registrations
-            </p>
-            <p className="mt-1 text-sm text-gray-500">
-              New registration requests will appear here.
-            </p>
-          </div>
-        ) : (
-          <div className="space-y-4">
+        {!loading && !loadFailed && users.length > 0 && (
+          <div className="mt-3 space-y-4">
             {users.map((user) => (
-              <div
-                key={user.id}
-                className="rounded-lg border border-gray-200 p-4"
-              >
+              <div key={user.id} className="rounded-lg border border-gray-200 p-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <h3 className="font-semibold text-gray-900">
                       {user.full_name || 'No name provided'}
                     </h3>
 
-                    <p className="mt-1 text-sm text-gray-600">
-                      Username: {user.username}
-                    </p>
+                    <p className="mt-1 text-sm text-gray-600">Username: {user.username}</p>
 
                     <p className="mt-1 text-xs text-gray-400">
-                      Registered:{' '}
-                      {new Date(user.created_at).toLocaleString()}
+                      Registered: {new Date(user.created_at).toLocaleString()}
                     </p>
                   </div>
 
@@ -486,7 +448,7 @@ export default function AdminUserManagement() {
                         }))
                       }
                       disabled={processingId === user.id}
-                      className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm"
+                      className="w-full rounded-lg border border-(--brand-line) bg-white px-3 py-2 text-sm"
                     >
                       {roles.map((item) => (
                         <option key={item} value={item}>

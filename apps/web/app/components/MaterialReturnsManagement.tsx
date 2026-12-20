@@ -1,5 +1,6 @@
 'use client'
 
+import { formatLength } from '@/lib/length'
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 
 type IssueItem = {
@@ -330,7 +331,7 @@ export default function MaterialReturnsManagement({
                       ? `${item.inventory_code ?? 'Individual piece'} · Issued`
                       : `${formatQuantity(item.outstanding_quantity)} ${item.unit} remaining to return`}
                     {item.length
-                      ? ` · ${formatQuantity(Number(item.length))} ${item.length_unit ?? ''}`
+                      ? ` · ${formatLength(Number(item.length), item.length_unit)}`
                       : ''}
                   </p>
                 </div>
@@ -358,7 +359,7 @@ export default function MaterialReturnsManagement({
                       type="number"
                       min="0"
                       max={item.outstanding_quantity}
-                      step="0.001"
+                      step={item.unit === 'Piece' ? 1 : 0.001}
                       value={quantities[item.id] ?? ''}
                       onChange={(event) =>
                         updateBulkQuantity(item.id, event.target.value)
@@ -467,7 +468,7 @@ export default function MaterialReturnsManagement({
                         ? item.inventory_code
                         : `${formatQuantity(Number(item.quantity))} ${item.unit}`}
                       {item.length
-                        ? ` · ${formatQuantity(Number(item.length))} ${item.length_unit ?? ''}`
+                        ? ` · ${formatLength(Number(item.length), item.length_unit)}`
                         : ''}
                     </li>
                   ))}

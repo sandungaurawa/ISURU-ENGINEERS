@@ -51,7 +51,11 @@ export async function GET(request: NextRequest) {
       )
     }
 
-    return NextResponse.json({ report: data })
+    const advances = await supabaseAdmin.rpc('customer_advance_total', { p_from: dateFrom, p_to: dateTo })
+    if (advances.error && advances.error.code !== 'PGRST202') {
+      return NextResponse.json({ error: 'Unable to load advances.' }, { status: 500 })
+    }
+    return NextResponse.json({ report: { ...data, customer_advances: advances.data } })
   } catch (error) {
     console.error('Reports GET error:', error)
     return NextResponse.json({ error: 'Unable to load business reports.' }, { status: 500 })

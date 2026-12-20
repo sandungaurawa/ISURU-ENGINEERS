@@ -7,6 +7,9 @@ const uuidPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 type ReceiptLineInput = {
+  purchase_unit?: string
+  units_per_purchase?: number
+  stock_unit?: string
   product_id: string
   quantity: number
   unit_cost: number
@@ -114,21 +117,23 @@ function readReceiptLine(value: unknown): ReceiptLineInput | null {
   }
 }
 
-export async function GET() {
+export async function GET(request:NextRequest) {
   try {
     const { response: authorizationResponse } = await getAuthorizedUser()
     if (authorizationResponse) return authorizationResponse
 
-    const { data: transactions, error: transactionError } =
-      await supabaseAdmin
-        .from('inventory_transactions')
-        .select(
-          'id, transaction_code, transaction_date, reference_number, supplier_id, notes'
-        )
+    const productId=request.nextUrl.searchParams.get('product_id')
+    if(productId && !uuidPattern.test(productId))return NextResponse.json({error:'Invalid material.'},{status:400})
+    const fields='id, transaction_code, transaction_date, reference_number, supplier_id, notes'
+    const transactionsTable=supabaseAdmin.from('inventory_transactions')
+    const receiptQuery = (productId
+      ? transactionsTable.select(`${fields},inventory_transaction_items!inner(product_id)`).eq('inventory_transaction_items.product_id',productId)
+      : transactionsTable.select(fields))
         .eq('transaction_type', 'RECEIPT')
         .eq('status', 'POSTED')
         .order('transaction_date', { ascending: false })
         .limit(50)
+    const {data:transactions,error:transactionError}=await receiptQuery
 
     if (transactionError) {
       console.error('Material receipts GET transaction error:', transactionError)
@@ -155,7 +160,7 @@ export async function GET() {
     const { data: items, error: itemsError } = await supabaseAdmin
       .from('inventory_transaction_items')
       .select(
-        'transaction_id, product_id, inventory_item_id, movement_type, quantity, length, length_unit, unit_cost'
+        'transaction_id, product_id, inventory_item_id, movement_type, quantity, length, length_unit, unit_cost, notes'
       )
       .in('transaction_id', transactionIds)
 
@@ -340,6 +345,10 @@ export async function POST(request: NextRequest) {
       )
     }
 
+    const rack=typeof body.rack==='string'? body.rack.trim():''
+    const opening=body.opening===true
+    const piece=body.cut_piece===true
+    if(rack.length>80 || (piece && !opening))return NextResponse.json({error:'Check rack or opening stock.'},{status:400})
     const supplierId = body.supplier_id
     const referenceNumber = body.reference_number
     const notes = body.notes
@@ -396,7 +405,16 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    const lines = rawLines.map(readReceiptLine)
+    const lines = rawLines.map(raw => {
+      const line = readReceiptLine(raw)
+      if (!line || !isRecord(raw) || !('purchase_unit' in raw)) return line
+      if (correctionOf || !Number.isInteger(line.quantity) ||
+          typeof raw.purchase_unit !== 'string' || typeof raw.stock_unit !== 'string' ||
+          typeof raw.units_per_purchase !== 'number' || raw.units_per_purchase <= 0 ||
+          line.quantity * raw.units_per_purchase > 10000000) return null
+      return { ...line, purchase_unit: raw.purchase_unit, stock_unit: raw.stock_unit,
+        units_per_purchase: raw.units_per_purchase }
+    })
     if (lines.some((line) => line === null)) {
       return NextResponse.json(
         { error: 'One or more receipt lines contain invalid values.' },
@@ -418,7 +436,8 @@ export async function POST(request: NextRequest) {
             p_created_by: user.id,
             p_lines: lines,
           })
-        : await supabaseAdmin.rpc('post_material_receipt', {
+        : await supabaseAdmin.rpc(rack||opening?'receive_workshop_stock':lines.some(l => l?.purchase_unit != null) ? 'post_pack_receipt' : 'post_material_receipt', {
+            ...(rack||opening?{p_rack:rack||null,p_opening:opening,p_piece:piece}:{}),
             p_supplier_id:
               typeof supplierId === 'string' ? supplierId : null,
             p_reference_number:
@@ -428,9 +447,10 @@ export async function POST(request: NextRequest) {
             p_notes: typeof notes === 'string' ? notes.trim() : null,
             p_created_by: user.id,
             p_lines: lines,
-          })
+          }).setHeader('x-workshop-actor', user.id)
 
     if (error) {
+      if(error.code==='PGRST202')return NextResponse.json({error:'Apply the workshop stock migration before using opening stock or racks.'},{status:503})
       if (['22023', '22P02', '23503', '23514'].includes(error.code ?? '')) {
         return NextResponse.json({ error: error.message }, { status: 400 })
       }

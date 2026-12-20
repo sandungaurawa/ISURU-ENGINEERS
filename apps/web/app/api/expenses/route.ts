@@ -1,8 +1,9 @@
+import { validPayment, recordPayment, withBank } from '@/lib/payments'
 import { connection, NextRequest, NextResponse } from 'next/server'
 import { getCurrentUser } from '@/lib/auth/session'
 import { supabaseAdmin } from '@/lib/supabase/admin'
+import { canAccessExpenses } from '@/lib/expenseAccess'
 
-const managerRoles = ['admin', 'manager']
 const uuidPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const expenseCategories = [
@@ -12,13 +13,6 @@ const expenseCategories = [
   'WAGES',
   'RENT',
   'MAINTENANCE',
-  'OTHER',
-] as const
-const paymentMethods = [
-  'CASH',
-  'BANK_TRANSFER',
-  'CARD',
-  'CHEQUE',
   'OTHER',
 ] as const
 
@@ -73,6 +67,12 @@ async function getAuthorizedUser() {
       response: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }),
     }
   }
+  if (!canAccessExpenses(user.role)) {
+    return {
+      user: null,
+      response: NextResponse.json({ error: 'Expense access denied.' }, { status: 403 }),
+    }
+  }
   return { user, response: null }
 }
 
@@ -102,13 +102,13 @@ export async function GET() {
     const { user, response } = await getAuthorizedUser()
     if (response || !user) return response
 
-    const { data, error } = await supabaseAdmin
+    const { data, error } = await withBank(fields => supabaseAdmin
       .from('expenses')
       .select(
-        'id, expense_number, description, category, expense_date, amount, paid_amount, payment_status, supplier_id, job_id, reference_number, notes, currency, created_at, suppliers(name), jobs(job_code, title), expense_payments(id, amount, payment_date, payment_method, reference_number, notes, created_at), expense_events(id, event_type, details, created_at)'
+        `id, expense_number, description, category, expense_date, amount, paid_amount, payment_status, supplier_id, job_id, reference_number, notes, currency, created_at, suppliers(name), jobs(job_code, title), expense_payments(id, amount, payment_date, payment_method, ${fields} reference_number, notes, created_at), expense_events(id, event_type, details, created_at)`
       )
       .order('expense_date', { ascending: false })
-      .limit(500)
+      .limit(500))
 
     if (error) {
       console.error('Expenses GET database error:', error)
@@ -117,7 +117,7 @@ export async function GET() {
         { status: 500 }
       )
     }
-    return NextResponse.json({ expenses: data ?? [] })
+    return NextResponse.json({ expenses: data ?? [] }, { headers: { 'Cache-Control': 'private, no-store' } })
   } catch (error) {
     console.error('Expenses GET error:', error)
     return NextResponse.json({ error: 'Unable to load expenses.' }, { status: 500 })
@@ -128,9 +128,6 @@ export async function POST(request: NextRequest) {
   try {
     const { user, response } = await getAuthorizedUser()
     if (response || !user) return response
-    if (!managerRoles.includes(user.role)) {
-      return NextResponse.json({ error: 'You do not have permission to manage expenses.' }, { status: 403 })
-    }
     if (!sameOrigin(request)) {
       return NextResponse.json({ error: 'Invalid request origin.' }, { status: 403 })
     }
@@ -153,8 +150,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: 'Enter a valid payment amount and date.' }, { status: 400 })
       }
       if (
-        typeof body.payment_method !== 'string' ||
-        !paymentMethods.includes(body.payment_method as (typeof paymentMethods)[number])
+        !validPayment(body)
       ) {
         return NextResponse.json({ error: 'Select a valid payment method.' }, { status: 400 })
       }
@@ -164,8 +160,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: 'Payment reference or notes exceed the allowed length.' }, { status: 400 })
       }
 
-      const { data, error } = await supabaseAdmin.rpc(
-        'record_workshop_expense_payment',
+      const { data, error } = await recordPayment('expense', body,
         {
           p_expense_id: body.expense_id,
           p_amount: body.amount,

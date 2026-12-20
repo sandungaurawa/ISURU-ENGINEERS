@@ -1,3 +1,4 @@
+import { validPayment, recordPayment, withBank } from '@/lib/payments'
 import { connection, NextRequest, NextResponse } from 'next/server'
 import { getCurrentUser } from '@/lib/auth/session'
 import { supabaseAdmin } from '@/lib/supabase/admin'
@@ -5,7 +6,6 @@ import { supabaseAdmin } from '@/lib/supabase/admin'
 const managerRoles = ['admin', 'manager']
 const uuidPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-const paymentMethods = ['CASH', 'BANK_TRANSFER', 'CARD', 'CHEQUE', 'OTHER'] as const
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -120,16 +120,16 @@ export async function GET() {
           .select('id, worker_id, work_date, paid_days, daily_rate, job_id, notes, workshop_workers(worker_code, full_name), jobs(job_code, title)')
           .order('work_date', { ascending: false })
           .limit(1000),
-        supabaseAdmin
+        withBank(fields => supabaseAdmin
           .from('worker_advances')
-          .select('id, worker_id, amount, advance_date, payment_method, reference_number, notes, workshop_workers(worker_code, full_name)')
+          .select(`id, worker_id, amount, advance_date, payment_method, ${fields} reference_number, notes, workshop_workers(worker_code, full_name)`)
           .order('advance_date', { ascending: false })
-          .limit(1000),
-        supabaseAdmin
+          .limit(1000)),
+        withBank(fields => supabaseAdmin
           .from('payroll_runs')
-          .select('id, period_start, period_end, status, gross_total, advances_total, net_total, paid_total, created_at, payroll_lines(id, worker_id, paid_days, gross_amount, advance_amount, net_amount, paid_amount, payment_status, workshop_workers(worker_code, full_name), payroll_payments(id, amount, payment_date, payment_method, reference_number, notes, created_at))')
+          .select(`id, period_start, period_end, status, gross_total, advances_total, net_total, paid_total, created_at, payroll_lines(id, worker_id, paid_days, gross_amount, advance_amount, net_amount, paid_amount, payment_status, workshop_workers(worker_code, full_name), payroll_payments(id, amount, payment_date, payment_method, ${fields} reference_number, notes, created_at))`)
           .order('period_start', { ascending: false })
-          .limit(36),
+          .limit(36)),
         supabaseAdmin
           .from('payroll_advance_allocations')
           .select('id, advance_id, amount, payroll_line_id')
@@ -268,14 +268,13 @@ export async function POST(request: NextRequest) {
         !uuidPattern.test(body.worker_id) ||
         !isMoney(body.amount) ||
         !validDate(body.advance_date) ||
-        typeof body.payment_method !== 'string' ||
-        !paymentMethods.includes(body.payment_method as (typeof paymentMethods)[number]) ||
+        !validPayment(body) ||
         !reference.valid ||
         !notes.valid
       ) {
         return NextResponse.json({ error: 'Check the worker advance details.' }, { status: 400 })
       }
-      const { data, error } = await supabaseAdmin.rpc('record_workshop_worker_advance', {
+      const { data, error } = await recordPayment('advance', body, {
         p_worker_id: body.worker_id,
         p_amount: body.amount,
         p_advance_date: body.advance_date,
@@ -317,14 +316,13 @@ export async function POST(request: NextRequest) {
         !uuidPattern.test(body.payroll_line_id) ||
         !isMoney(body.amount) ||
         !validDate(body.payment_date) ||
-        typeof body.payment_method !== 'string' ||
-        !paymentMethods.includes(body.payment_method as (typeof paymentMethods)[number]) ||
+        !validPayment(body) ||
         !reference.valid ||
         !notes.valid
       ) {
         return NextResponse.json({ error: 'Check the payroll payment details.' }, { status: 400 })
       }
-      const { data, error } = await supabaseAdmin.rpc('record_workshop_payroll_payment', {
+      const { data, error } = await recordPayment('payroll', body, {
         p_payroll_line_id: body.payroll_line_id,
         p_amount: body.amount,
         p_payment_date: body.payment_date,

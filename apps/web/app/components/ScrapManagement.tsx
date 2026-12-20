@@ -1,5 +1,6 @@
 'use client'
 
+import { formatLength } from '@/lib/length'
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 
 type Material = {
@@ -514,7 +515,7 @@ export default function ScrapManagement({
                     >
                       {piece.inventory_code}
                       {piece.current_length
-                        ? ` · ${formatQuantity(Number(piece.current_length))} ${piece.length_unit ?? ''}`
+                        ? ` · ${formatLength(Number(piece.current_length), piece.length_unit)}`
                         : ''}
                     </option>
                   ))}

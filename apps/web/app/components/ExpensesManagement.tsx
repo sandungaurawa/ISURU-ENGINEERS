@@ -1,6 +1,11 @@
 'use client'
 
+import { canAccessExpenses } from '@/lib/expenseAccess'
+
+import { PaymentFields, type PaymentDetails, type BankSummary } from './BankAccounts'
+
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import RegisterFilter from './RegisterFilter'
 import { useLanguage } from '../i18n/language'
 
 type ExpenseCategory =
@@ -10,12 +15,6 @@ type ExpenseCategory =
   | 'WAGES'
   | 'RENT'
   | 'MAINTENANCE'
-  | 'OTHER'
-type PaymentMethod =
-  | 'CASH'
-  | 'BANK_TRANSFER'
-  | 'CARD'
-  | 'CHEQUE'
   | 'OTHER'
 type Expense = {
   id: string
@@ -33,7 +32,8 @@ type Expense = {
     id: string
     amount: number
     payment_date: string
-    payment_method: PaymentMethod
+    payment_method: string
+    bank?: BankSummary | null
   }>
 }
 type Lookup = { id: string; name: string; job_code?: string }
@@ -48,10 +48,9 @@ type ExpenseForm = {
   reference_number: string
   notes: string
 }
-type PaymentForm = {
+type PaymentForm = PaymentDetails & {
   amount: string
   payment_date: string
-  payment_method: PaymentMethod
   reference_number: string
   notes: string
 }
@@ -65,9 +64,8 @@ const categories: ExpenseCategory[] = [
   'MAINTENANCE',
   'OTHER',
 ]
-const methods: PaymentMethod[] = ['CASH', 'BANK_TRANSFER', 'CARD', 'CHEQUE', 'OTHER']
 const inputClass =
-  'w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100'
+  'w-full rounded-lg border border-(--brand-line) bg-white px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-(--brand-brown) focus:ring-2 focus:ring-(--brand-sand)'
 const labelClass = 'mb-1.5 block text-sm font-medium text-gray-700'
 const today = () => new Date().toLocaleDateString('en-CA')
 const emptyExpense: ExpenseForm = {
@@ -98,7 +96,9 @@ function formatLkr(value: number) {
 
 export default function ExpensesManagement({ userRole }: { userRole: string }) {
   const { t } = useLanguage()
-  const canManage = ['admin', 'manager'].includes(userRole.toLowerCase())
+  const canManage = canAccessExpenses(userRole)
+  const [query, setQuery] = useState('')
+  const [dueOnly, setDueOnly] = useState(false)
   const [expenses, setExpenses] = useState<Expense[]>([])
   const [suppliers, setSuppliers] = useState<Lookup[]>([])
   const [jobs, setJobs] = useState<JobLookup[]>([])
@@ -139,9 +139,10 @@ export default function ExpensesManagement({ userRole }: { userRole: string }) {
   }, [])
 
   useEffect(() => {
+    if (!canManage) return
     const timer = setTimeout(() => void loadData(), 0)
     return () => clearTimeout(timer)
-  }, [loadData])
+  }, [loadData, canManage])
 
   async function saveExpense(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -197,6 +198,11 @@ export default function ExpensesManagement({ userRole }: { userRole: string }) {
     }
   }
 
+  if (!canManage) return null
+  const visibleRows = expenses.filter(item =>
+    (!dueOnly || Number(item.amount) > Number(item.paid_amount)) &&
+    [item.expense_number, item.description, item.jobs?.job_code, item.suppliers?.name, t(item.category)]
+      .some(value => value?.toLowerCase().includes(query.trim().toLowerCase())))
   const totalAmount = expenses.reduce((sum, item) => sum + Number(item.amount), 0)
   const totalOutstanding = expenses.reduce(
     (sum, item) => sum + Number(item.amount) - Number(item.paid_amount),
@@ -220,7 +226,7 @@ export default function ExpensesManagement({ userRole }: { userRole: string }) {
               setForm({ ...emptyExpense, expense_date: today() })
               setFormOpen(true)
             }}
-            className="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700"
+            className="rounded-lg bg-(--brand-brown) px-4 py-2.5 text-sm font-semibold text-white hover:bg-(--brand-brown-dark)"
           >
             + {t('Record expense')}
           </button>
@@ -231,27 +237,32 @@ export default function ExpensesManagement({ userRole }: { userRole: string }) {
       {success && <p role="status" className="rounded-lg bg-green-50 p-3 text-sm text-green-700">{success}</p>}
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <div className="rounded-xl border border-gray-200 bg-white p-5">
+        <div className="min-w-0 rounded-xl border border-(--brand-line) bg-white p-5 shadow-sm [overflow-wrap:anywhere] tabular-nums">
           <p className="text-sm text-gray-500">{t('Recorded expenses')}</p>
-          <p className="mt-2 text-2xl font-bold text-gray-900">{formatLkr(totalAmount)}</p>
+          <p className="mt-2 text-xl xl:text-2xl font-bold text-gray-900">{formatLkr(totalAmount)}</p>
         </div>
-        <div className="rounded-xl border border-gray-200 bg-white p-5">
+        <div className="min-w-0 rounded-xl border border-(--brand-line) bg-white p-5 shadow-sm [overflow-wrap:anywhere] tabular-nums">
           <p className="text-sm text-gray-500">{t('Outstanding amount')}</p>
-          <p className="mt-2 text-2xl font-bold text-amber-700">{formatLkr(totalOutstanding)}</p>
+          <p className="mt-2 text-xl xl:text-2xl font-bold text-amber-700">{formatLkr(totalOutstanding)}</p>
         </div>
       </div>
 
-      <section className="overflow-hidden rounded-xl border border-gray-200 bg-white">
-        <div className="flex items-center justify-between border-b border-gray-200 px-5 py-4">
+      <section className="overflow-hidden rounded-xl border border-(--brand-line) bg-white">
+        <div className="flex items-center justify-between border-b border-(--brand-line) px-5 py-4">
           <h2 className="font-semibold text-gray-900">{t('Expense register')}</h2>
-          <span className="text-sm text-gray-500">{expenses.length} {t('expense(s)')}</span>
+          <span className="text-sm text-gray-500">{visibleRows.length} / {expenses.length} {t('expense(s)')}</span>
         </div>
+        {Boolean(expenses.length || query || dueOnly) && (
+          <RegisterFilter invoices={false} query={query} search={setQuery} dueOnly={dueOnly} toggle={setDueOnly} />
+        )}
         {loading ? (
           <p className="p-8 text-center text-sm text-gray-500">{t('Loading expenses...')}</p>
+        ) : !visibleRows.length && (query || dueOnly) ? (
+          <p className="p-8 text-center text-sm text-stone-600" role="status">{t('No matching records')}</p>
         ) : expenses.length === 0 ? (
           <p className="p-8 text-center text-sm text-gray-500">{t('No expenses have been recorded yet.')}</p>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="work-directory finance-register overflow-x-auto">
             <table className="w-full min-w-[1050px] text-left text-sm">
               <thead className="bg-gray-50 text-xs uppercase text-gray-500">
                 <tr>
@@ -265,7 +276,7 @@ export default function ExpensesManagement({ userRole }: { userRole: string }) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
-                {expenses.map((expense) => {
+                {visibleRows.map((expense) => {
                   const outstanding = Number(expense.amount) - Number(expense.paid_amount)
                   return (
                     <tr key={expense.id}>
@@ -273,17 +284,17 @@ export default function ExpensesManagement({ userRole }: { userRole: string }) {
                         <p className="font-semibold text-gray-900">{expense.expense_number}</p>
                         <p className="mt-1 text-gray-500">{expense.description}</p>
                       </td>
-                      <td className="px-5 py-4 text-gray-700">{t(expense.category)}</td>
-                      <td className="px-5 py-4 text-gray-600">{expense.expense_date}</td>
-                      <td className="px-5 py-4 text-gray-600">
+                      <td data-label={t('Category')} className="px-5 py-4 text-gray-700">{t(expense.category)}</td>
+                      <td data-label={t('Date')} className="px-5 py-4 text-gray-600">{expense.expense_date}</td>
+                      <td data-label={t('Job / Supplier')} className="px-5 py-4 text-gray-600">
                         {expense.jobs?.job_code ?? '—'}
                         {expense.suppliers?.name ? ` · ${expense.suppliers.name}` : ''}
                       </td>
-                      <td className="px-5 py-4">
+                      <td data-label={t('Amount (LKR)')} className="px-5 py-4">
                         <p className="font-medium text-gray-900">{formatLkr(Number(expense.amount))}</p>
                         <p className="mt-1 text-xs text-gray-500">{t('Paid')}: {formatLkr(Number(expense.paid_amount))}</p>
                       </td>
-                      <td className="px-5 py-4">
+                      <td data-label={t('Payment status')} className="px-5 py-4">
                         <span className={`rounded-full px-3 py-1 text-xs font-medium ${
                           expense.payment_status === 'PAID'
                             ? 'bg-green-50 text-green-700'
@@ -298,14 +309,14 @@ export default function ExpensesManagement({ userRole }: { userRole: string }) {
                             <summary className="cursor-pointer">{t('Payment history')} ({expense.expense_payments.length})</summary>
                             <ul className="mt-2 space-y-1">
                               {expense.expense_payments.map((entry) => (
-                                <li key={entry.id}>{entry.payment_date} · {t(entry.payment_method)} · {formatLkr(Number(entry.amount))}</li>
+                                <li key={entry.id}>{entry.payment_date} · {t(entry.payment_method)}{entry.bank && ` - ${entry.bank.bank_name} ****${entry.bank.last_four}`} · {formatLkr(Number(entry.amount))}</li>
                               ))}
                             </ul>
                           </details>
                         )}
                       </td>
                       {canManage && (
-                        <td className="px-5 py-4 text-right">
+                        <td data-actions className="px-5 py-4 text-right">
                           {outstanding > 0 && (
                             <button
                               type="button"
@@ -314,7 +325,7 @@ export default function ExpensesManagement({ userRole }: { userRole: string }) {
                                 setPayment({ ...emptyPayment, amount: outstanding.toFixed(2), payment_date: today() })
                                 setPaymentExpense(expense)
                               }}
-                              className="font-medium text-blue-700 hover:underline"
+                              className="font-medium text-(--brand-brown) hover:underline"
                             >
                               {t('Record payment')}
                             </button>
@@ -382,8 +393,8 @@ export default function ExpensesManagement({ userRole }: { userRole: string }) {
                 </label>
               </div>
               <div className="flex justify-end gap-3 border-t pt-4">
-                <button type="button" onClick={() => setFormOpen(false)} disabled={saving} className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm">{t('Cancel')}</button>
-                <button type="submit" disabled={saving} className="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{saving ? t('Saving...') : t('Save expense')}</button>
+                <button type="button" onClick={() => setFormOpen(false)} disabled={saving} className="rounded-lg border border-(--brand-line) px-4 py-2.5 text-sm">{t('Cancel')}</button>
+                <button type="submit" disabled={saving} className="rounded-lg bg-(--brand-brown) px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{saving ? t('Saving...') : t('Save expense')}</button>
               </div>
             </form>
           </div>
@@ -411,12 +422,7 @@ export default function ExpensesManagement({ userRole }: { userRole: string }) {
                   <span className={labelClass}>{t('Payment date *')}</span>
                   <input type="date" required value={payment.payment_date} onChange={(event) => setPayment({ ...payment, payment_date: event.target.value })} className={inputClass} />
                 </label>
-                <label>
-                  <span className={labelClass}>{t('Payment method *')}</span>
-                  <select value={payment.payment_method} onChange={(event) => setPayment({ ...payment, payment_method: event.target.value as PaymentMethod })} className={inputClass}>
-                    {methods.map((method) => <option key={method} value={method}>{t(method)}</option>)}
-                  </select>
-                </label>
+                <PaymentFields value={payment} change={details => setPayment({ ...payment, ...details })} />
                 <label className="sm:col-span-2">
                   <span className={labelClass}>{t('Reference number')}</span>
                   <input maxLength={100} value={payment.reference_number} onChange={(event) => setPayment({ ...payment, reference_number: event.target.value })} className={inputClass} />
@@ -427,8 +433,8 @@ export default function ExpensesManagement({ userRole }: { userRole: string }) {
                 </label>
               </div>
               <div className="flex justify-end gap-3 border-t pt-4">
-                <button type="button" onClick={() => setPaymentExpense(null)} disabled={saving} className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm">{t('Cancel')}</button>
-                <button type="submit" disabled={saving} className="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{saving ? t('Saving...') : t('Record payment')}</button>
+                <button type="button" onClick={() => setPaymentExpense(null)} disabled={saving} className="rounded-lg border border-(--brand-line) px-4 py-2.5 text-sm">{t('Cancel')}</button>
+                <button type="submit" disabled={saving} className="rounded-lg bg-(--brand-brown) px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{saving ? t('Saving...') : t('Record payment')}</button>
               </div>
             </form>
           </div>

@@ -1,5 +1,7 @@
 'use client'
 
+import { cutPlan, formatLength } from '@/lib/length'
+import LengthInput from './LengthInput'
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 
 type IssueItem = {
@@ -52,11 +54,6 @@ const inputClass =
   'w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:bg-gray-100'
 const labelClass = 'mb-1.5 block text-sm font-medium text-gray-700'
 
-function formatQuantity(value: number) {
-  return Number(value || 0).toLocaleString('en-LK', {
-    maximumFractionDigits: 3,
-  })
-}
 
 function isCuttable(item: IssueItem) {
   return (
@@ -122,14 +119,11 @@ export default function MaterialCuttingManagement({
   const selectedPiece = eligiblePieces.find(
     (item) => item.inventory_item_id === sourceItemId
   )
-  const totalCutLength = cutLengths.reduce((total, rawLength) => {
-    const value = Number(rawLength)
-    return Number.isFinite(value) && value > 0 ? total + value : total
-  }, 0)
   const sourceLength = Number(selectedPiece?.length ?? 0)
+  const { lengths, total: totalCutLength } = cutPlan(cutLengths, sourceLength)
   const remainderLength =
     sourceLength > 0 && totalCutLength <= sourceLength
-      ? sourceLength - totalCutLength
+      ? Number((sourceLength - totalCutLength).toFixed(10))
       : null
 
   useEffect(() => {
@@ -203,19 +197,14 @@ export default function MaterialCuttingManagement({
       return
     }
 
-    const lengths = cutLengths
-      .map((value) => Number(value))
-      .filter((value) => Number.isFinite(value) && value > 0)
-
-    if (lengths.length === 0 || lengths.length !== cutLengths.length) {
+    if (!lengths.length || lengths.some(n => !Number.isFinite(n) || n <= 0)) {
       setError('Enter a valid length for every cut.')
       return
     }
 
-    const consumedLength = lengths.reduce((total, value) => total + value, 0)
-    if (consumedLength > sourceLength) {
+    if (totalCutLength > sourceLength) {
       setError(
-        `Total cut length cannot exceed ${formatQuantity(sourceLength)} ${selectedPiece.length_unit}.`
+        `Total cut length cannot exceed ${formatLength(sourceLength, selectedPiece.length_unit)}.`
       )
       return
     }
@@ -334,7 +323,7 @@ export default function MaterialCuttingManagement({
                   value={item.inventory_item_id ?? ''}
                 >
                   {item.inventory_code ?? 'Piece'} · {item.product_sku} ·{' '}
-                  {formatQuantity(Number(item.length))} {item.length_unit}
+                  {formatLength(Number(item.length), item.length_unit)}
                 </option>
               ))}
             </select>
@@ -345,7 +334,7 @@ export default function MaterialCuttingManagement({
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-semibold text-gray-800">
-                Cut lengths ({selectedPiece.length_unit})
+                Cut lengths
               </h3>
               <button
                 type="button"
@@ -361,24 +350,8 @@ export default function MaterialCuttingManagement({
                 key={index}
                 className="grid gap-3 md:grid-cols-[minmax(0,1fr)_auto]"
               >
-                <div>
-                  <label htmlFor={`cut-length-${index}`} className={labelClass}>
-                    Cut {index + 1} length
-                  </label>
-                  <input
-                    id={`cut-length-${index}`}
-                    type="number"
-                    min="0"
-                    max={sourceLength}
-                    step="0.001"
-                    value={length}
-                    onChange={(event) =>
-                      updateCutLength(index, event.target.value)
-                    }
-                    disabled={saving}
-                    className={inputClass}
-                  />
-                </div>
+                <LengthInput label={'Cut ' + (index+1) + ' length'} value={length} unit={selectedPiece.length_unit!}
+                  fixed required disabled={saving} change={value=>updateCutLength(index,value)} />
                 <button
                   type="button"
                   onClick={() => removeCutLength(index)}
@@ -395,13 +368,13 @@ export default function MaterialCuttingManagement({
               <p className="text-gray-700">
                 Source length:{' '}
                 <strong>
-                  {formatQuantity(sourceLength)} {selectedPiece.length_unit}
+                  {formatLength(sourceLength, selectedPiece.length_unit)}
                 </strong>
               </p>
               <p className="mt-1 text-gray-700">
                 Total cut length:{' '}
                 <strong>
-                  {formatQuantity(totalCutLength)} {selectedPiece.length_unit}
+                  {formatLength(totalCutLength, selectedPiece.length_unit)}
                 </strong>
               </p>
               <p className="mt-1 text-gray-700">
@@ -409,7 +382,7 @@ export default function MaterialCuttingManagement({
                 <strong>
                   {remainderLength === null
                     ? 'Exceeds source length'
-                    : `${formatQuantity(remainderLength)} ${selectedPiece.length_unit}`}
+                    : formatLength(remainderLength, selectedPiece.length_unit)}
                 </strong>
               </p>
               <p className="mt-2 text-xs text-gray-500">
@@ -490,19 +463,18 @@ export default function MaterialCuttingManagement({
                 <div className="mt-3 space-y-1 text-sm text-gray-700">
                   <p>
                     Source: {cut.source_inventory_code} ·{' '}
-                    {formatQuantity(Number(cut.source_length))} {cut.length_unit}
+                    {formatLength(Number(cut.source_length), cut.length_unit)}
                   </p>
                   <p>
                     Cut lengths:{' '}
                     {cut.cut_lengths
-                      .map((item) => formatQuantity(item.cut_length))
+                      .map((item) => formatLength(item.cut_length,cut.length_unit))
                       .join(' + ')}{' '}
-                    {cut.length_unit} = {formatQuantity(Number(cut.consumed_length))}{' '}
-                    {cut.length_unit}
+                    = {formatLength(Number(cut.consumed_length),cut.length_unit)}
                   </p>
                   <p>
                     Remainder:{' '}
-                    {formatQuantity(Number(cut.remaining_length))} {cut.length_unit}
+                    {formatLength(Number(cut.remaining_length), cut.length_unit)}
                     {cut.offcut_inventory_code
                       ? ` · Offcut ${cut.offcut_inventory_code}`
                       : ' · No reusable remainder'}

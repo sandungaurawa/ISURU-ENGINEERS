@@ -17,7 +17,7 @@ export async function POST(request: Request) {
     }
 
     // Check logged-in user
-    const currentUser = await getCurrentUser()
+    const currentUser = await getCurrentUser({ allowTemporaryPassword: true })
 
     if (!currentUser) {
       return NextResponse.json(

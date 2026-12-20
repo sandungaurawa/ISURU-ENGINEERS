@@ -1,5 +1,6 @@
 'use client'
 
+import { formatLength } from '@/lib/length'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 
 type JobStatus =
@@ -521,9 +522,9 @@ export default function MaterialIssuesManagement({
                       <input
                         id={`issue-quantity-${index}`}
                         type="number"
-                        min="0.001"
+                        min={material.unit === 'Piece' ? 1 : 0.001}
                         max={material.current_stock}
-                        step="any"
+                        step={material.unit === 'Piece' ? 1 : 'any'}
                         required
                         value={line.quantity}
                         onChange={(event) =>
@@ -620,7 +621,7 @@ export default function MaterialIssuesManagement({
                               <span className="text-xs text-gray-500">
                                 {piece.item_type}
                                 {piece.current_length
-                                  ? ` · ${piece.current_length} ${piece.length_unit ?? ''}`
+                                  ? ` · ${formatLength(Number(piece.current_length), piece.length_unit)}`
                                   : ''}
                                 {piece.reserved_job_id
                                   ? piece.reserved_job_id === jobId
@@ -720,7 +721,7 @@ export default function MaterialIssuesManagement({
                         ? item.inventory_code ?? 'Piece'
                         : `${formatQuantity(Number(item.quantity))} ${item.unit}`}
                       {item.length
-                        ? ` · ${item.length} ${item.length_unit ?? ''}`
+                        ? ` · ${formatLength(Number(item.length), item.length_unit)}`
                         : ''}
                     </li>
                   ))}

@@ -39,7 +39,7 @@ export async function createSession(userId: string) {
   })
 }
 
-export async function getCurrentUser() {
+export async function getCurrentUser({ allowTemporaryPassword = false } = {}) {
   const cookieStore = await cookies()
   const token = cookieStore.get(COOKIE_NAME)?.value
 
@@ -47,7 +47,8 @@ export async function getCurrentUser() {
 
   const { data: session, error: sessionError } = await supabaseAdmin
     .from('app_sessions')
-    .select('id, user_id')
+    .select('app_users!inner(id, full_name, username, role, status, must_change_password, ui_language)')
+    .eq('app_users.status', 'approved')
     .eq('token_hash', hashToken(token))
     .is('revoked_at', null)
     .gt('expires_at', new Date().toISOString())
@@ -55,16 +56,9 @@ export async function getCurrentUser() {
 
   if (sessionError || !session) return null
 
-  const { data: user, error: userError } = await supabaseAdmin
-    .from('app_users')
-    .select(
-      'id, full_name, username, role, status, must_change_password, ui_language'
-    )
-    .eq('id', session.user_id)
-    .eq('status', 'approved')
-    .maybeSingle()
-
-  if (userError || !user) return null
+  const user = Array.isArray(session.app_users) ? session.app_users[0] : session.app_users
+  if (!user || user.status !== 'approved') return null
+  if (user.must_change_password && !allowTemporaryPassword) return null
 
   return user
 }

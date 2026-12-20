@@ -153,6 +153,9 @@ export async function GET(request: NextRequest) {
       .from('jobs')
       .select(selectedColumns, { count: 'exact' })
       .order('created_at', { ascending: false })
+      .order('id', { ascending: false })
+
+    if (searchParams.get('for') === 'invoice') query = query.neq('status', 'CANCELLED')
 
     if (status) query = query.eq('status', status)
 
@@ -596,6 +599,9 @@ export async function PATCH(request: NextRequest) {
         )
       }
 
+      if (error.code === 'P0001' && error.message === 'This job has unapplied customer advances.') {
+        return NextResponse.json({ error: error.message }, { status: 409 })
+      }
       console.error('Jobs PATCH database error:', error)
       return NextResponse.json(
         { error: 'Failed to update job.' },

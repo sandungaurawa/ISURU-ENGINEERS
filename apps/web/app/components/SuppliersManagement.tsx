@@ -222,7 +222,7 @@ export default function SuppliersManagement({
         {canManage && (
           <button
             onClick={openAddModal}
-            className="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-700"
+            className="rounded-lg bg-(--brand-brown) px-5 py-2.5 text-sm font-semibold text-white hover:bg-(--brand-brown-dark)"
           >
             + Add Supplier
           </button>
@@ -243,22 +243,22 @@ export default function SuppliersManagement({
       )}
 
       {/* Summary */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div className="rounded-xl border border-gray-200 bg-white p-5">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <div className="min-w-0 rounded-xl border border-(--brand-line) bg-white p-5 shadow-sm [overflow-wrap:anywhere] tabular-nums">
           <p className="text-sm text-gray-500">Total Suppliers</p>
           <p className="mt-2 text-3xl font-bold text-gray-900">
             {suppliers.length}
           </p>
         </div>
 
-        <div className="rounded-xl border border-gray-200 bg-white p-5">
+        <div className="min-w-0 rounded-xl border border-(--brand-line) bg-white p-5 shadow-sm [overflow-wrap:anywhere] tabular-nums">
           <p className="text-sm text-gray-500">Active Suppliers</p>
           <p className="mt-2 text-3xl font-bold text-green-600">
             {activeCount}
           </p>
         </div>
 
-        <div className="rounded-xl border border-gray-200 bg-white p-5">
+        <div className="min-w-0 rounded-xl border border-(--brand-line) bg-white p-5 shadow-sm [overflow-wrap:anywhere] tabular-nums">
           <p className="text-sm text-gray-500">Inactive Suppliers</p>
           <p className="mt-2 text-3xl font-bold text-gray-500">
             {inactiveCount}
@@ -267,13 +267,13 @@ export default function SuppliersManagement({
       </div>
 
       {/* Search and filters */}
-      <div className="flex flex-col gap-3 rounded-xl border border-gray-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 rounded-xl border border-(--brand-line) bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
         <input
           type="text"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
           placeholder="Search supplier, code, contact or phone..."
-          className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm outline-none focus:border-blue-500 sm:max-w-md"
+          className="w-full rounded-lg border border-(--brand-line) px-4 py-2.5 text-sm outline-none focus:border-(--brand-brown) sm:max-w-md"
         />
 
         {canManage && (
@@ -290,8 +290,8 @@ export default function SuppliersManagement({
       </div>
 
       {/* Supplier list */}
-      <div className="overflow-hidden rounded-xl border border-gray-200 bg-white">
-        <div className="border-b border-gray-200 px-5 py-4">
+      <div className="overflow-hidden rounded-xl border border-(--brand-line) bg-white">
+        <div className="border-b border-(--brand-line) px-5 py-4">
           <h2 className="font-semibold text-gray-900">
             Supplier Directory
           </h2>
@@ -315,7 +315,7 @@ export default function SuppliersManagement({
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="work-directory finance-register overflow-x-auto">
             <table className="w-full min-w-[750px] text-left text-sm">
               <thead className="bg-gray-50 text-xs uppercase text-gray-500">
                 <tr>
@@ -342,19 +342,19 @@ export default function SuppliersManagement({
                       </p>
                     </td>
 
-                    <td className="px-5 py-4 text-gray-600">
+                    <td data-label="Contact Person" className="px-5 py-4 text-gray-600">
                       {supplier.contact_person || '—'}
                     </td>
 
-                    <td className="px-5 py-4 text-gray-600">
+                    <td data-label="Phone" className="px-5 py-4 text-gray-600">
                       {supplier.phone || '—'}
                     </td>
 
-                    <td className="px-5 py-4 text-gray-600">
+                    <td data-label="Email" className="px-5 py-4 text-gray-600">
                       {supplier.email || '—'}
                     </td>
 
-                    <td className="px-5 py-4">
+                    <td data-label="Status" className="px-5 py-4">
                       <span
                         className={`rounded-full px-3 py-1 text-xs font-medium ${
                           supplier.is_active
@@ -367,11 +367,11 @@ export default function SuppliersManagement({
                     </td>
 
                     {canManage && (
-                      <td className="px-5 py-4">
+                      <td data-actions className="px-5 py-4">
                         <div className="flex justify-end gap-3">
                           <button
                             onClick={() => openEditModal(supplier)}
-                            className="font-medium text-blue-600 hover:text-blue-800"
+                            className="font-medium text-(--brand-brown) hover:text-(--brand-brown)"
                           >
                             Edit
                           </button>
@@ -401,7 +401,7 @@ export default function SuppliersManagement({
       {modalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 p-4">
           <div className="my-8 w-full max-w-2xl rounded-xl bg-white shadow-xl">
-            <div className="flex items-center justify-between border-b border-gray-200 px-6 py-4">
+            <div className="flex items-center justify-between border-b border-(--brand-line) px-6 py-4">
               <div>
                 <h2 className="text-lg font-bold text-gray-900">
                   {editingSupplier ? 'Edit Supplier' : 'Add New Supplier'}
@@ -437,7 +437,7 @@ export default function SuppliersManagement({
                     value={form.name}
                     onChange={(e) => updateField('name', e.target.value)}
                     placeholder="Enter supplier name"
-                    className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm outline-none focus:border-blue-500"
+                    className="w-full rounded-lg border border-(--brand-line) px-3 py-2.5 text-sm outline-none focus:border-(--brand-brown)"
                   />
                 </div>
 
@@ -449,7 +449,7 @@ export default function SuppliersManagement({
                     value={form.supplier_code}
                     onChange={(e) => updateField('supplier_code', e.target.value)}
                     placeholder="e.g. SUP-001"
-                    className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm outline-none focus:border-blue-500"
+                    className="w-full rounded-lg border border-(--brand-line) px-3 py-2.5 text-sm outline-none focus:border-(--brand-brown)"
                   />
                 </div>
 
@@ -461,7 +461,7 @@ export default function SuppliersManagement({
                     value={form.contact_person}
                     onChange={(e) => updateField('contact_person', e.target.value)}
                     placeholder="Contact person name"
-                    className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm outline-none focus:border-blue-500"
+                    className="w-full rounded-lg border border-(--brand-line) px-3 py-2.5 text-sm outline-none focus:border-(--brand-brown)"
                   />
                 </div>
 
@@ -473,7 +473,7 @@ export default function SuppliersManagement({
                     value={form.phone}
                     onChange={(e) => updateField('phone', e.target.value)}
                     placeholder="Enter phone number"
-                    className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm outline-none focus:border-blue-500"
+                    className="w-full rounded-lg border border-(--brand-line) px-3 py-2.5 text-sm outline-none focus:border-(--brand-brown)"
                   />
                 </div>
 
@@ -486,7 +486,7 @@ export default function SuppliersManagement({
                     value={form.email}
                     onChange={(e) => updateField('email', e.target.value)}
                     placeholder="supplier@example.com"
-                    className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm outline-none focus:border-blue-500"
+                    className="w-full rounded-lg border border-(--brand-line) px-3 py-2.5 text-sm outline-none focus:border-(--brand-brown)"
                   />
                 </div>
 
@@ -499,7 +499,7 @@ export default function SuppliersManagement({
                     value={form.address}
                     onChange={(e) => updateField('address', e.target.value)}
                     placeholder="Supplier address"
-                    className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm outline-none focus:border-blue-500"
+                    className="w-full rounded-lg border border-(--brand-line) px-3 py-2.5 text-sm outline-none focus:border-(--brand-brown)"
                   />
                 </div>
 
@@ -512,7 +512,7 @@ export default function SuppliersManagement({
                     value={form.notes}
                     onChange={(e) => updateField('notes', e.target.value)}
                     placeholder="Additional information..."
-                    className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm outline-none focus:border-blue-500"
+                    className="w-full rounded-lg border border-(--brand-line) px-3 py-2.5 text-sm outline-none focus:border-(--brand-brown)"
                   />
                 </div>
               </div>
@@ -522,7 +522,7 @@ export default function SuppliersManagement({
                   type="button"
                   onClick={() => setModalOpen(false)}
                   disabled={saving}
-                  className="rounded-lg border border-gray-300 px-5 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                  className="rounded-lg border border-(--brand-line) px-5 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
                 >
                   Cancel
                 </button>
@@ -530,7 +530,7 @@ export default function SuppliersManagement({
                 <button
                   type="submit"
                   disabled={saving}
-                  className="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+                  className="rounded-lg bg-(--brand-brown) px-5 py-2.5 text-sm font-semibold text-white hover:bg-(--brand-brown-dark) disabled:opacity-50"
                 >
                   {saving
                     ? 'Saving...'

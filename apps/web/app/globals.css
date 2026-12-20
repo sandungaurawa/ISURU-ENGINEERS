@@ -23,8 +23,44 @@ body {
   font-family: Arial, Helvetica, sans-serif;
 }
 
-#quotation-print-sheet,
-#invoice-print-sheet {
+@media screen {
+  .work-directory { container-type: inline-size; }
+  .work-directory table thead { background: var(--brand-sand); color: var(--brand-charcoal); }
+  .work-directory td { overflow-wrap: anywhere; }
+  .work-directory td:last-child > .flex { flex-wrap: wrap; }
+  @container (width < 980px) {
+    .work-directory table { display: block; min-width: 0; }
+    .work-directory thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+    .work-directory tbody {
+      display: grid;
+      grid-template-columns: repeat(auto-fit,minmax(min(100%, 21rem),1fr));
+      gap: .75rem;
+      padding: .75rem;
+      background: var(--background);
+    }
+    .work-directory tbody tr {
+      display: flex;
+      flex-direction: column;
+      background: white;
+      border: 1px solid var(--brand-line);
+      border-radius: .75rem;
+      padding: .875rem;
+    }
+    .work-directory td { display: block; padding: .35rem 0; }
+    .work-directory td:first-child {
+      padding: 0 0 .75rem;
+      border-bottom: 1px solid var(--brand-sand);
+      margin-bottom: .35rem;
+    }
+    .work-directory td[data-label] { display: grid; grid-template-columns: 36% minmax(0,1fr); gap: .125rem .5rem; justify-items: start; }
+    .work-directory td[data-label]::before { content: attr(data-label); color: #625b55; font-size: .8rem; }
+    .work-directory td[data-label] > * { grid-column: 2; }
+    .work-directory td[data-actions] { margin-top: auto; padding: .625rem 0 0; border-top: 1px solid var(--brand-sand); }
+    .work-directory td[data-actions] button { min-height: 2.5rem; }
+  }
+}
+
+:is(#quotation-print-sheet, #invoice-print-sheet, #bank-print-sheet, #advance-print-sheet) {
   display: none;
 }
 
@@ -40,39 +76,56 @@ body {
     color: #111 !important;
   }
 
-  body * {
-    visibility: hidden !important;
+  /* Keep the document in normal flow so extra lines and bank details can paginate. */
+  body *:has(article[id$="-print-sheet"]) {
+    display: contents !important;
   }
 
-  #quotation-print-sheet,
-  #quotation-print-sheet *,
-  #invoice-print-sheet,
-  #invoice-print-sheet * {
-    visibility: visible !important;
+  body:has(article[id$="-print-sheet"]) *:not(:has(article[id$="-print-sheet"])):not(article[id$="-print-sheet"], article[id$="-print-sheet"] *) {
+    display: none !important;
   }
 
-  #quotation-print-sheet,
-  #invoice-print-sheet {
-    position: fixed;
-    inset: 0;
+  :is(#quotation-print-sheet, #invoice-print-sheet, #bank-print-sheet, #advance-print-sheet) {
     display: block !important;
     width: 100%;
-    min-height: 297mm;
     background: #fff !important;
     color: #111 !important;
   }
 
-  .invoice-letterhead img {
-    width: 100% !important;
-    max-height: 38mm;
-    object-fit: contain;
-    object-position: top left;
-  }
-
-  #invoice-print-sheet table,
-  #invoice-print-sheet tr,
-  #invoice-print-sheet td,
-  #invoice-print-sheet th {
+  article[id$="-print-sheet"] tr {
     break-inside: avoid;
+  }
+}
+
+@media screen {
+  .finance-register tbody tr:hover { background-color: #fcfaf7; }
+  .finance-register td[data-actions] button {
+    min-height: 2.5rem;
+    padding: .45rem .75rem;
+    border: 1px solid var(--brand-line);
+    border-radius: .55rem;
+    background: white;
+    font-size: .8125rem;
+    font-weight: 600;
+    line-height: 1.25;
+    transition: background-color .15s, border-color .15s;
+  }
+  .finance-register td[data-actions] button:hover:enabled {
+    background: var(--brand-sand);
+    border-color: currentColor;
+    text-decoration: none;
+  }
+  .finance-register td[data-actions] button:focus-visible {
+    outline: 2px solid var(--brand-brown);
+    outline-offset: 2px;
+  }
+  .finance-register td[data-actions] button:disabled { opacity: .5; }
+  @container (width < 980px) {
+    .finance-register td[data-actions] > div {
+      flex-direction: row;
+      justify-content: flex-start;
+      gap: .5rem;
+    }
+    .finance-register td[data-actions] button { min-height: 2.75rem; }
   }
 }

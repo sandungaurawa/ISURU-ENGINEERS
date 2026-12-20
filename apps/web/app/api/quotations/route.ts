@@ -56,17 +56,31 @@ async function authorizedUser() {
   return { user, response: null }
 }
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   await connection()
 
   try {
     const { user, response } = await authorizedUser()
     if (response || !user) return response
 
+    const jobId = request.nextUrl.searchParams.get('job_id')
+    if (jobId !== null) {
+      if (!uuidPattern.test(jobId)) {
+        return NextResponse.json({ error: 'Invalid job ID.' }, { status: 400 })
+      }
+      const { data, error } = await supabaseAdmin.from('quotations')
+        .select('quotation_number, total_amount, discount_amount, quotation_items(description, quantity, unit, unit_price)')
+        .eq('job_id', jobId)
+        .eq('status', 'CONVERTED')
+        .maybeSingle()
+      if (error) return NextResponse.json({ error: 'Unable to load quotation.' }, { status: 500 })
+      return NextResponse.json({ quotation: data })
+    }
+
     const { data, error } = await supabaseAdmin
       .from('quotations')
       .select(
-        'id, quotation_number, title, customer_id, job_type_id, description, status, valid_until, currency, subtotal, discount_amount, total_amount, notes, job_id, created_at, updated_at, customers(name, customer_code, phone, email, address), job_types(name), quotation_items(id, description, item_type, product_id, quantity, unit, unit_price, line_total)'
+        'id, quotation_number, title, customer_id, job_type_id, description, status, valid_until, currency, subtotal, discount_amount, total_amount, notes, job_id, created_at, updated_at, jobs(job_code), customers(name, customer_code, phone, email, address), job_types(name), quotation_items(id, description, item_type, product_id, quantity, unit, unit_price, line_total)'
       )
       .order('created_at', { ascending: false })
       .limit(200)

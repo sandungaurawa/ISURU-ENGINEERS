@@ -1,6 +1,7 @@
 'use client'
 
-import Image from 'next/image'
+import { BankAccountsButton, PrintOptions, TransferDetails, type Bank } from './BankAccounts'
+import PrintLetterhead from './PrintLetterhead'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { useLanguage } from '../i18n/language'
 
@@ -36,6 +37,7 @@ type Quotation = {
   total_amount: number
   notes: string | null
   job_id: string | null
+  jobs: { job_code: string } | null
   created_at: string
   customers: {
     name: string
@@ -73,7 +75,7 @@ const statusStyles: Record<QuotationStatus, string> = {
   CONVERTED: 'bg-indigo-50 text-indigo-700',
 }
 const inputClass =
-  'w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100'
+  'w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-(--brand-brown) focus:ring-2 focus:ring-blue-100'
 const labelClass = 'mb-1.5 block text-sm font-medium text-gray-700'
 
 function formatLkr(value: number) {
@@ -94,11 +96,15 @@ export default function QuotationsManagement({
   const { language, t } = useLanguage()
   const canManage = ['admin', 'manager'].includes(userRole.toLowerCase())
   const [quotations, setQuotations] = useState<Quotation[]>([])
+  const [search, setSearch] = useState('')
+  const [statusFilter, setStatusFilter] = useState('')
   const [customers, setCustomers] = useState<Lookup[]>([])
   const [jobTypes, setJobTypes] = useState<Lookup[]>([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [modalOpen, setModalOpen] = useState(false)
+  const [options, setOptions] = useState<Quotation | null>(null)
+  const [printBank, setPrintBank] = useState<Bank | null>(null)
   const [printQuotation, setPrintQuotation] = useState<Quotation | null>(null)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
@@ -144,13 +150,21 @@ export default function QuotationsManagement({
     return () => clearTimeout(timer)
   }, [loadData])
 
+  const query = search.trim().toLowerCase()
+  const visible = quotations.filter(q =>
+    (!statusFilter || q.status === statusFilter) &&
+    [q.quotation_number, q.title, q.customers?.name, q.job_types?.name, q.jobs?.job_code]
+      .join(' ').toLowerCase().includes(query)
+  )
+
   useEffect(() => {
     if (!printQuotation) return
-    const afterPrint = () => setPrintQuotation(null)
+    const afterPrint = () => {
+      setPrintBank(null)
+      setPrintQuotation(null)
+    }
     window.addEventListener('afterprint', afterPrint)
-    const timer = window.setTimeout(() => window.print(), 200)
     return () => {
-      window.clearTimeout(timer)
       window.removeEventListener('afterprint', afterPrint)
     }
   }, [printQuotation])
@@ -245,29 +259,46 @@ export default function QuotationsManagement({
           </p>
         </div>
         {canManage && (
-          <button
-            type="button"
-            onClick={() => {
-              resetForm()
-              setModalOpen(true)
-            }}
-            className="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700"
-          >
-            + {t('New quotation')}
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <BankAccountsButton admin={userRole === 'admin'} />
+            <button
+              type="button"
+              onClick={() => {
+                resetForm()
+                setModalOpen(true)
+              }}
+              className="rounded-lg bg-(--brand-brown) px-4 py-2.5 text-sm font-semibold text-white hover:bg-(--brand-brown-dark)"
+            >
+              + {t('New quotation')}
+            </button>
+          </div>
         )}
       </header>
 
       {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{t(error)}</p>}
       {success && <p role="status" className="rounded-lg bg-green-50 p-3 text-sm text-green-700">{success}</p>}
 
-      <section className="overflow-hidden rounded-xl border border-gray-200 bg-white">
+      <section className="work-directory overflow-hidden rounded-xl border border-(--brand-line) bg-white shadow-sm">
         <div className="flex items-center justify-between border-b border-gray-200 px-5 py-4">
           <h2 className="font-semibold text-gray-900">{t('Quotation register')}</h2>
-          <span className="text-sm text-gray-500">{quotations.length} {t('quotation(s)')}</span>
+          <span className="text-sm text-gray-500">{visible.length} / {quotations.length} {t('quotation(s)')}</span>
         </div>
+        <div className="flex flex-col gap-3 border-b border-gray-200 p-4 sm:flex-row">
+          <input type="search" aria-label={t('Search quotations')} value={search}
+            className={inputClass + ' min-w-0 flex-1'}
+            placeholder={t('Search by customer, quotation or job code')}
+            onChange={e=>setSearch(e.target.value)} />
+          <select className={inputClass + ' sm:max-w-56'} value={statusFilter}
+            aria-label={t('Status')} onChange={e=>setStatusFilter(e.target.value)}>
+            <option value="">{t('All statuses')}</option>
+            {Object.keys(statusStyles).map(status=><option value={status} key={status}>{t(status)}</option>)}
+          </select>
+        </div>
+        {quotations.length === 200 && <p className="px-4 py-2 text-xs text-gray-600">{t('Search covers the latest 200 quotations.')}</p>}
         {loading ? (
           <p className="p-8 text-center text-sm text-gray-500">{t('Loading quotations...')}</p>
+        ) : quotations.length > 0 && !visible.length ? (
+          <p className="p-6 text-center text-sm">{t('No matching quotations.')} <button className="font-medium text-(--brand-brown) underline" onClick={()=>{setSearch('');setStatusFilter('')}}>{t('Clear filters')}</button></p>
         ) : quotations.length === 0 ? (
           <p className="p-8 text-center text-sm text-gray-500">{t('No quotations have been created yet.')}</p>
         ) : (
@@ -285,27 +316,33 @@ export default function QuotationsManagement({
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
-                {quotations.map((quote) => (
+                {visible.map((quote) => (
                   <tr key={quote.id}>
                     <td className="px-5 py-4">
                       <p className="font-semibold text-gray-900">{quote.quotation_number}</p>
                       <p className="mt-1 text-gray-500">{quote.title}</p>
                     </td>
-                    <td className="px-5 py-4 text-gray-700">{quote.customers?.name ?? '—'}</td>
-                    <td className="px-5 py-4 text-gray-700">{quote.job_types?.name ?? '—'}</td>
-                    <td className="px-5 py-4 text-gray-600">{quote.valid_until ?? '—'}</td>
-                    <td className="px-5 py-4 font-medium text-gray-900">{formatLkr(quote.total_amount)}</td>
-                    <td className="px-5 py-4">
+                    <td data-label={t('Customer')} className="px-5 py-4 text-gray-700">{quote.customers?.name ?? '—'}</td>
+                    <td data-label={t('Job type')} className="px-5 py-4 text-gray-700">{quote.job_types?.name ?? '—'}</td>
+                    <td data-label={t('Valid until')} className="px-5 py-4 text-gray-600">{quote.valid_until ?? '—'}</td>
+                    <td data-label={t('Total (LKR)')} className="px-5 py-4 font-medium text-gray-900">{formatLkr(quote.total_amount)}</td>
+                    <td data-label={t('Status')} className="px-5 py-4">
                       <span className={`rounded-full px-3 py-1 text-xs font-medium ${statusStyles[quote.status]}`}>
                         {t(quote.status)}
                       </span>
-                      {quote.job_id && <p className="mt-1 text-xs text-gray-500">{t('Job created')}</p>}
+                      {quote.job_id && <p className="mt-1 text-xs text-gray-500">{t('Job created')} {quote.jobs?.job_code}</p>}
                     </td>
-                    <td className="px-5 py-4">
+                    <td data-actions="" className="px-5 py-4">
                       <div className="flex justify-end gap-3">
                         <button
                           type="button"
-                          onClick={() => setPrintQuotation(quote)}
+                          onClick={() => {
+                            if (userRole === 'admin' && !['REJECTED', 'EXPIRED'].includes(quote.status) && quote.total_amount > 0) setOptions(quote)
+                            else {
+                              setPrintBank(null)
+                              setPrintQuotation(quote)
+                            }
+                          }}
                           className="text-xs font-medium text-slate-700 hover:underline"
                         >
                           {t('Print')}
@@ -342,18 +379,18 @@ export default function QuotationsManagement({
             </table>
           </div>
         )}
+        {options && <PrintOptions reference={options.quotation_number} close={() => setOptions(null)}
+          print={bank => {
+            setPrintBank(bank)
+            setPrintQuotation(options)
+            setOptions(null)
+          }} />}
         {printQuotation && (
           <article id="quotation-print-sheet" className="hidden bg-white text-gray-900 print:block">
-            <header className="mb-6 border-b border-[#b99469] pb-4">
-              <Image
-                src="/isuru-letterhead.png"
-                alt="ISURU ENGINEERS letterhead"
-                width={795}
-                height={172}
-                unoptimized
-                className="h-auto w-full"
-              />
-            </header>
+            <PrintLetterhead onError={() => {
+              setPrintQuotation(null)
+              setError('Letterhead could not load. Please retry printing.')
+            }} />
             <main className="px-1 py-7">
               <div className="flex items-start justify-between gap-6">
                 <div>
@@ -428,6 +465,7 @@ export default function QuotationsManagement({
                   <span>{t('Total')}</span><span>{formatLkr(Number(printQuotation.total_amount))}</span>
                 </p>
               </div>
+              {printBank && <TransferDetails bank={printBank} reference={printQuotation.quotation_number} />}
               {printQuotation.notes && (
                 <p className="mt-6 whitespace-pre-line text-sm text-gray-600">
                   <strong>{t('Notes')}:</strong> {printQuotation.notes}
@@ -509,16 +547,31 @@ export default function QuotationsManagement({
                 </div>
                 {lines.map((line, index) => (
                   <div key={index} className="grid gap-2 rounded-lg border border-gray-200 p-3 sm:grid-cols-12">
-                    <input aria-label={t('Line description')} required maxLength={250} placeholder={t('Description')} value={line.description} onChange={(event) => setLines((current) => current.map((item, i) => i === index ? { ...item, description: event.target.value } : item))} className={`${inputClass} sm:col-span-4`} />
-                    <select aria-label={t('Line type')} value={line.item_type} onChange={(event) => setLines((current) => current.map((item, i) => i === index ? { ...item, item_type: event.target.value as QuoteLine['item_type'] } : item))} className={`${inputClass} sm:col-span-2`}>
-                      <option value="MATERIAL">{t('Material')}</option>
-                      <option value="LABOUR">{t('Labour')}</option>
-                      <option value="SERVICE">{t('Service')}</option>
-                      <option value="OTHER">{t('Other')}</option>
-                    </select>
-                    <input aria-label={t('Quantity')} required type="number" min="0.001" step="0.001" value={line.quantity} onChange={(event) => setLines((current) => current.map((item, i) => i === index ? { ...item, quantity: event.target.value } : item))} className={`${inputClass} sm:col-span-2`} />
-                    <input aria-label={t('Unit')} required maxLength={30} value={line.unit} onChange={(event) => setLines((current) => current.map((item, i) => i === index ? { ...item, unit: event.target.value } : item))} className={`${inputClass} sm:col-span-1`} />
-                    <input aria-label={t('Unit price LKR')} required type="number" min="0" step="0.01" value={line.unit_price} onChange={(event) => setLines((current) => current.map((item, i) => i === index ? { ...item, unit_price: event.target.value } : item))} className={`${inputClass} sm:col-span-2`} />
+                    <label className="min-w-0 sm:col-span-3">
+                      <span className={labelClass}>{t('Line description')}</span>
+                      <input aria-label={t('Line description')} required maxLength={250} placeholder={t('Description')} value={line.description} onChange={(event) => setLines((current) => current.map((item, i) => i === index ? { ...item, description: event.target.value } : item))} className={inputClass} />
+                    </label>
+                    <label className="min-w-0 sm:col-span-2">
+                      <span className={labelClass}>{t('Line type')}</span>
+                      <select aria-label={t('Line type')} value={line.item_type} onChange={(event) => setLines((current) => current.map((item, i) => i === index ? { ...item, item_type: event.target.value as QuoteLine['item_type'] } : item))} className={inputClass}>
+                        <option value="MATERIAL">{t('Material')}</option>
+                        <option value="LABOUR">{t('Labour')}</option>
+                        <option value="SERVICE">{t('Service')}</option>
+                        <option value="OTHER">{t('Other')}</option>
+                      </select>
+                    </label>
+                    <label className="min-w-0 sm:col-span-2">
+                      <span className={labelClass}>{t('Quantity')}</span>
+                      <input aria-label={t('Quantity')} required type="number" min="0.001" step="0.001" value={line.quantity} onChange={(event) => setLines((current) => current.map((item, i) => i === index ? { ...item, quantity: event.target.value } : item))} className={inputClass} />
+                    </label>
+                    <label className="min-w-0 sm:col-span-2">
+                      <span className={labelClass}>{t('Unit')}</span>
+                      <input aria-label={t('Unit')} required maxLength={30} value={line.unit} onChange={(event) => setLines((current) => current.map((item, i) => i === index ? { ...item, unit: event.target.value } : item))} className={inputClass} />
+                    </label>
+                    <label className="min-w-0 sm:col-span-2">
+                      <span className={labelClass}>{t('Unit price LKR')}</span>
+                      <input aria-label={t('Unit price LKR')} required type="number" min="0" step="0.01" value={line.unit_price} onChange={(event) => setLines((current) => current.map((item, i) => i === index ? { ...item, unit_price: event.target.value } : item))} className={inputClass} />
+                    </label>
                     <button type="button" aria-label={t('Remove line')} onClick={() => setLines((current) => current.filter((_, i) => i !== index))} disabled={lines.length <= 1} className="rounded-lg px-2 text-sm text-red-700 hover:bg-red-50 disabled:opacity-30 sm:col-span-1">×</button>
                   </div>
                 ))}
@@ -540,7 +593,7 @@ export default function QuotationsManagement({
               </div>
               <div className="flex justify-end gap-3 border-t pt-4">
                 <button type="button" onClick={() => setModalOpen(false)} disabled={saving} className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700">{t('Cancel')}</button>
-                <button type="submit" disabled={saving || !customers.length || !jobTypes.length} className="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50">
+                <button type="submit" disabled={saving || !customers.length || !jobTypes.length} className="rounded-lg bg-(--brand-brown) px-5 py-2.5 text-sm font-semibold text-white hover:bg-(--brand-brown-dark) disabled:opacity-50">
                   {saving ? t('Saving...') : t('Save quotation')}
                 </button>
               </div>

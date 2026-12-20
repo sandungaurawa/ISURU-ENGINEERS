@@ -1,9 +1,12 @@
 'use client'
 
 import { useEffect, useState, type FormEvent } from 'react'
-import Image from 'next/image'
 import AdminUserManagement from './components/AdminUserManagement'
 import AdminUserDirectory from './components/AdminUserDirectory'
+import AdminAuditLog from './components/AdminAuditLog'
+import BankAccounts from './components/BankAccounts'
+import WorkshopMaterials from './components/WorkshopMaterials'
+import WorkshopDashboard from './components/WorkshopDashboard'
 import DashboardLayout from './components/DashboardLayout'
 import ProductsManagement from './components/ProductsManagement'
 import CategoriesManagement from './components/CategoriesManagement'
@@ -17,7 +20,6 @@ import InvoicesManagement from './components/InvoicesManagement'
 import LabourManagement from './components/LabourManagement'
 import ReportsManagement from './components/ReportsManagement'
 import SettingsManagement from './components/SettingsManagement'
-import InventoryManagement from './components/InventoryManagement'
 import JobTypesManagement from './components/JobTypesManagement'
 import JobsManagement from './components/JobsManagement'
 import MaterialIssuesManagement from './components/MaterialIssuesManagement'
@@ -27,6 +29,9 @@ import MaterialCuttingManagement from './components/MaterialCuttingManagement'
 import MaterialUsageManagement from './components/MaterialUsageManagement'
 import ScrapManagement from './components/ScrapManagement'
 import { LanguageProvider, translate } from './i18n/language'
+import { canAccessExpenses } from '@/lib/expenseAccess'
+import { canUseTools, toolPages } from '@/lib/tools'
+import ToolManagement from './components/ToolManagement'
 
 type AppUser = {
   id: string
@@ -37,21 +42,19 @@ type AppUser = {
   ui_language: 'si' | 'en'
 }
 
-type DashboardSummary = {
-  activeCustomers: number
-  activeMaterials: number
-  openJobs: number
-}
-
 export default function Home() {
   const [user, setUser] = useState<AppUser | null>(null)
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [isRegister, setIsRegister] = useState(false)
-  const [activeSection, setActiveSection] = useState('dashboard')
-  const [dashboardSummary, setDashboardSummary] =
-    useState<DashboardSummary | null>(null)
-  const [dashboardError, setDashboardError] = useState('')
+  const [stockProduct,setStockProduct]=useState('')
+  function openMaterial(section:string,id=''){setStockProduct(id);setActiveSection(section);window.scrollTo(0,0)}
+  const [requestedSection, setActiveSection] = useState('dashboard')
+  const toolPage = toolPages.find(([id])=>id===requestedSection)
+  const activeSection = (requestedSection === 'expenses' && !canAccessExpenses(user?.role)) ||
+    (toolPage && !canUseTools(user?.role))
+    ? 'dashboard' : requestedSection === 'stock-detail' ? 'inventory' : requestedSection
+  const [jobSearch,setJobSearch]=useState('')
 
   const [fullName, setFullName] = useState('')
   const [username, setUsername] = useState('')
@@ -118,38 +121,6 @@ export default function Home() {
       cancelled = true
     }
   }, [])
-
-  useEffect(() => {
-    if (!user) return
-
-    let cancelled = false
-    async function loadDashboardSummary() {
-      try {
-        const response = await fetch('/api/dashboard')
-        const data = await response.json()
-        if (!response.ok) {
-          throw new Error(data.error || 'Unable to load dashboard summary.')
-        }
-        if (!cancelled) {
-          setDashboardSummary(data as DashboardSummary)
-          setDashboardError('')
-        }
-      } catch (error) {
-        if (!cancelled) {
-          setDashboardError(
-            error instanceof Error
-              ? error.message
-              : 'Unable to load dashboard summary.'
-          )
-        }
-      }
-    }
-
-    void loadDashboardSummary()
-    return () => {
-      cancelled = true
-    }
-  }, [user])
 
   // Login / Register
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
@@ -443,85 +414,24 @@ export default function Home() {
         onLanguageChange={handleLanguageChange}
       >
         <DashboardLayout
+          key={user.id}
           user={user}
           onLogout={handleLogout}
           activeSection={activeSection}
-          onSectionChange={setActiveSection}
+          onSectionChange={section=>{setJobSearch("");setStockProduct("");setActiveSection(section)}}
         >
         {activeSection === 'dashboard' && (
-          <div className="space-y-6">
-            <div>
-              <h1 className="text-2xl font-bold text-gray-900">
-                {user.ui_language === 'si' ? 'සාදරයෙන් පිළිගනිමු, ' : 'Welcome, '}
-                {user.full_name || user.username}!
-              </h1>
-              <p className="mt-1 text-gray-500">
-                {translate(
-                  user.ui_language,
-                  'Welcome to your ISURU ENGINEERS management dashboard.'
-                )}
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              {[
-                {
-                  label: translate(user.ui_language, 'Open workshop jobs'),
-                  value: dashboardSummary?.openJobs,
-                  icon: '🔧',
-                },
-                {
-                  label: translate(user.ui_language, 'Active customers'),
-                  value: dashboardSummary?.activeCustomers,
-                  icon: '♧',
-                },
-                {
-                  label: translate(user.ui_language, 'Active materials'),
-                  value: dashboardSummary?.activeMaterials,
-                  icon: '▣',
-                },
-              ].map((item) => (
-                <div
-                  key={item.label}
-                  className="flex items-center gap-4 rounded-xl border border-gray-200 bg-white p-5 shadow-sm"
-                >
-                  <span className="flex h-12 w-12 items-center justify-center rounded-xl border border-[#d8d0c5] bg-[#ede7df] text-xl text-[#8a4a3a]">
-                    {item.icon}
-                  </span>
-                  <div>
-                    <p className="text-sm text-gray-500">{item.label}</p>
-                    <p className="mt-1 text-2xl font-bold text-gray-800">
-                      {item.value ?? '—'}
-                    </p>
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            <div className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
-              <h2 className="text-lg font-semibold text-gray-900">
-                {translate(user.ui_language, 'Workshop activity')}
-              </h2>
-              {dashboardError ? (
-                <p role="alert" className="mt-2 text-sm text-red-600">
-                  {translate(user.ui_language, dashboardError)}
-                </p>
-              ) : (
-                <p className="mt-2 text-sm text-gray-500">
-                  {translate(
-                    user.ui_language,
-                    'Live counts from your active customers, materials, and open workshop jobs.'
-                  )}
-                </p>
-              )}
-            </div>
-          </div>
+          <WorkshopDashboard name={user.full_name||user.username} role={user.role}
+            navigate={(section,code)=>{setJobSearch(section==='jobs'?code??'':'');openMaterial(section,section==='inventory'?code:'')}}/>
         )}
+
+        {activeSection === 'audit-log' && user.role === 'admin' && <AdminAuditLog />}
 
         {activeSection === 'users' && (
           user.role === 'admin' ? (
             <div className="space-y-6">
-              <div>
+              <AdminUserManagement heading={
+                <div>
                 <h1 className="text-2xl font-bold text-gray-900">
                   {translate(user.ui_language, 'User Management')}
                 </h1>
@@ -532,9 +442,8 @@ export default function Home() {
                   )}
                 </p>
               </div>
-
-              <AdminUserManagement />
-              <AdminUserDirectory />
+              } />
+              <AdminUserDirectory currentId={user.id} />
             </div>
           ) : (
             <div className="rounded-xl bg-white p-6 shadow-sm">
@@ -562,8 +471,15 @@ export default function Home() {
           />
         )}
 
+        {toolPage && canUseTools(user.role) && (
+          <ToolManagement section={toolPage[0]} admin={user.role==='admin'} navigate={setActiveSection} />
+        )}
         {activeSection === 'expenses' && (
           <ExpensesManagement userRole={user.role} />
+        )}
+
+        {activeSection === 'bank-accounts' && ['admin', 'manager'].includes(user.role) && (
+          <BankAccounts admin={user.role === 'admin'} />
         )}
 
         {activeSection === 'invoices' && (
@@ -590,9 +506,10 @@ export default function Home() {
         )}
 
         {activeSection === 'jobs' && (
-          <JobsManagement userRole={user.role} />
+          <JobsManagement userRole={user.role} initialSearch={jobSearch} />
         )}
 
+        <WorkshopMaterials key={activeSection} section={activeSection} role={user.role} initial={stockProduct} go={openMaterial}/>
         {activeSection === 'material-issue' && (
           <MaterialIssuesManagement userRole={user.role} />
         )}
@@ -617,16 +534,13 @@ export default function Home() {
           <MaterialReturnsManagement userRole={user.role} />
         )}
 
-        {activeSection === 'inventory' && (
-          <InventoryManagement userRole={user.role} />
-        )}
 
         {activeSection === 'categories' && (
           <CategoriesManagement userRole={user.role} />
         )}
 
         {activeSection === 'products' && (
-          <ProductsManagement userRole={user.role} />
+          <ProductsManagement userRole={user.role} go={openMaterial} />
         )}
 
         {/* Suppliers Management */}
@@ -640,7 +554,7 @@ export default function Home() {
         )}
 
         {activeSection === 'material-receipts' && (
-          <MaterialReceiptsManagement userRole={user.role} />
+          <MaterialReceiptsManagement initialProduct={stockProduct} userRole={user.role} />
         )}
 
         </DashboardLayout>
@@ -653,16 +567,25 @@ export default function Home() {
     <main className="flex min-h-screen items-center justify-center bg-[#f4f1ed] p-4 sm:p-8">
       <div className="grid w-full max-w-5xl overflow-hidden rounded-2xl border border-[#d8d0c5] bg-white shadow-[0_24px_70px_rgba(40,39,39,0.14)] lg:grid-cols-[1.05fr_0.95fr]">
         <section className="hidden min-h-[620px] flex-col justify-between bg-[#282727] p-10 text-white lg:flex">
-          <div>
-            <Image
-              src="/isuru-letterhead.png"
-              alt="ISURU ENGINEERS"
-              width={795}
-              height={172}
-              unoptimized
-              className="h-auto w-full rounded-sm bg-white"
-            />
-          </div>
+          <header className="rounded-sm bg-white px-5 py-4 text-center text-[#24394f]">
+            <div className="border-t-[3px] border-[#24394f] pt-4">
+              <p className="font-serif text-[2rem] font-bold leading-tight text-[#805041]">ISURU ENGINEERS</p>
+              <p className="mt-1 text-xs font-bold tracking-wide">ENGINEERING · FABRICATION · WELDING</p>
+            </div>
+            <address className="mt-4 text-sm not-italic">
+              <p className="flex justify-center gap-4 text-base font-semibold tabular-nums">
+                <a className="hover:underline" href="tel:0112702675">011 270 2675</a>
+                <span aria-hidden="true" className="text-[#b99469]">|</span>
+                <a className="hover:underline" href="tel:0766060796">076 6060 796</a>
+              </p>
+              <p className="mt-1">No. 50A/1, Honnantara, Kesbewa, Piliyandala</p>
+            </address>
+            <div className="mt-4 border-t border-[#d8d0c5] pt-3 text-xs leading-5">
+              <p>GRILLS &amp; GATES · SLIDING &amp; ROLLER DOORS</p>
+              <p>ALUMINIUM FABRICATION · PANTRY CUPBOARDS · WELDING</p>
+              <p className="mt-2 border-b-2 border-[#b99469] pb-3 font-bold">REGISTRATION NO. W/J 1408</p>
+            </div>
+          </header>
           <div>
             <div className="mb-5 h-1 w-16 bg-[#8a4a3a]" />
             <p className="text-3xl font-serif font-bold tracking-wide">
