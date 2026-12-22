@@ -37,6 +37,7 @@ const actions = {
   worker_link: 'Worker linked',
   worker_unlink: 'Worker unlinked',
   workshop_request: 'Workshop request submitted',
+  workshop_preferences: 'Workshop preferences updated',
   request_review: 'Workshop request reviewed',
   job_created: 'Job created',
 }

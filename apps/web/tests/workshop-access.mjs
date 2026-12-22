@@ -5,6 +5,17 @@ import ts from 'typescript'
 import { createRequire } from 'node:module'
 const resolveModule = createRequire(import.meta.url)
 let role
+const preferences = {
+  revision: 1,
+  staff_requests: true,
+  job_progress: true,
+  materials: false,
+  tools: true,
+  scrap: true,
+  damage: true,
+  admin_alerts: false,
+  manager_alerts: true,
+}
 const queries = []
 const db = {
   from(table) {
@@ -20,6 +31,7 @@ const db = {
             if (name !== 'maybeSingle') return q
             if (table === 'app_sessions')
               return { data: { app_users: { id: 'me', role, status: 'approved' } } }
+            if (table === 'workshop_preferences') return { data: preferences }
             if (table === 'staff_worker_links') return { data: { worker_id: 'mine' } }
             return { data: null }
           }
@@ -49,6 +61,25 @@ const guide = load('app/api/admin/guide/route.ts')
 const access = load('app/api/workshop-access/route.ts')
 async function run() {
   for (role of ['admin', 'manager', 'staff', 'cashier']) {
+    const getView = (view) => access.GET({ nextUrl: new URL('http://localhost/?view=' + view) })
+    const post = (body) =>
+      access.POST({ headers: new Headers({ 'content-type': 'application/json' }), json: async () => body })
+    assert.equal((await getView('preferences')).status, role === 'admin' ? 200 : 403)
+    assert.equal(
+      (await post({ action: 'preferences', ...preferences })).status,
+      role === 'admin' ? 200 : 403,
+    )
+    if (role === 'admin') {
+      assert.equal((await post({ action: 'preferences', ...preferences, materials: 'false' })).status, 400)
+      assert.equal((await (await getView('alerts')).json()).muted, true)
+    }
+    if (role === 'staff') {
+      const kinds = (await (await getView('requests')).json()).kinds
+      assert(!kinds.includes('Material use / return') && kinds.includes('Tool damage'))
+      preferences.staff_requests = false
+      assert.equal((await post({ action: 'request', kind: 'Tool damage', detail: 'test' })).status, 400)
+      preferences.staff_requests = true
+    }
     const res = await guide.GET()
     assert.equal(res.status, role === 'admin' ? 200 : 403)
     if (role === 'admin') {

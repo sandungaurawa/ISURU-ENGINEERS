@@ -229,8 +229,8 @@ export default function WorkshopAccess({
             <>
               <p>
                 {si
-                  ? 'වැඩ ප්‍රගතිය, භාවිත කළ ද්‍රව්‍ය හෝ උපකරණ හානි අදාළ අංකය සමඟ වැඩපළ ඉල්ලීම් වෙත යවන්න.'
-                  : 'Send progress, material use or damage with the relevant code via Workshop requests.'}
+                  ? 'වැඩ විස්තර කළමනාකරුට දන්වන්න හෝ පහසුකම සක්‍රිය නම් වැඩපළ ඉල්ලීම් භාවිත කරන්න.'
+                  : 'Report work to your manager or use Workshop requests when enabled.'}
               </p>
               <input
                 className="w-full rounded-lg border border-(--brand-line) bg-white p-3"
@@ -424,6 +424,9 @@ export default function WorkshopAccess({
                 )
               })}
             </details>
+          )}
+          {!office && view==='requests' && data.kinds?.length===0 && (
+            <p className={card}>{si?'නව ඉල්ලීම් දැනට ලබා නොගනී. වැඩ විස්තර කළමනාකරුට දන්වන්න.':'New requests are unavailable. Report work directly to your manager.'}</p>
           )}
           {!!data.kinds?.length && (
             <form

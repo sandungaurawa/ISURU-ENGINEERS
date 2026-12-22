@@ -132,6 +132,7 @@ export default function DashboardLayout({
   }, [sidebarOpen, activeSection, prefs])
   const admin = user.role === 'admin'
   const office = admin || user.role === 'manager'
+  const [muted,setMuted] = useState(false)
   const [pending,setPending] = useState<number|null>(null)
   useEffect(()=>{
     if(!office)return
@@ -144,7 +145,8 @@ export default function DashboardLayout({
       try{
         const res=await fetch('/api/workshop-access?view=alerts',{cache:'no-store',signal:current.signal})
         if(!res.ok)throw Error()
-        const {count}=await res.json()
+        const {count, muted}=await res.json()
+        if(!current.signal.aborted)setMuted(!!muted)
         if(!current.signal.aborted)setPending(count)
       }catch{if(!current.signal.aborted)setPending(null)}
     }
@@ -377,7 +379,7 @@ export default function DashboardLayout({
           </div>
 
           <div className="relative flex shrink-0 items-center gap-2 sm:gap-4">
-            {office && <button type="button" title={alertLabel} aria-label={alertLabel+' · '+(pending??'—')}
+            {office && !muted && <button type="button" title={alertLabel} aria-label={alertLabel+' · '+(pending??'—')}
               className="relative grid size-9 place-items-center rounded-lg text-(--brand-brown) hover:bg-(--brand-sand)"
               onClick={()=>{if(activeSection==='attention')window.dispatchEvent(new Event('reload-attention'));else go('attention')}}>
               <Bell size={19}/><span className="absolute -right-1 -top-1">{badge}</span>

@@ -6,7 +6,28 @@ const send = (data: unknown, status = 200) =>
   NextResponse.json(data, { status, headers: { 'Cache-Control': 'private, no-store' } })
 const denied = () => send({ error: 'Access denied' }, 403)
 const invalid = () => send({ error: 'Check the selected record and permissions.' }, 400)
-const staffKinds = ['Job progress', 'Material use / return', 'Scrap', 'Tool issue / return', 'Tool damage']
+const categories = {
+  job_progress: 'Job progress',
+  materials: 'Material use / return',
+  scrap: 'Scrap',
+  tools: 'Tool issue / return',
+  damage: 'Tool damage',
+}
+const staffKinds = Object.values(categories)
+const switches = ['staff_requests', ...Object.keys(categories), 'admin_alerts', 'manager_alerts']
+const fields = ['revision', ...switches].join(',')
+async function preferences() {
+  const { data, error } = await db.from('workshop_preferences').select(fields).eq('id', 1).maybeSingle()
+  if (error || !data) return null
+  return data as unknown as Record<string, boolean | number>
+}
+async function enabledKinds() {
+  const settings = await preferences()
+  if (!settings?.staff_requests) return []
+  return Object.entries(categories)
+    .filter(([key]) => settings[key])
+    .map(([, kind]) => kind)
+}
 const adminKinds = [
   'Stock correction',
   'Tool retirement',
@@ -22,16 +43,36 @@ export async function GET(req: NextRequest) {
   const admin = user.role === 'admin'
   const office = admin || user.role === 'manager'
   const view = req.nextUrl.searchParams.get('view')
+  if (view === 'preferences') {
+    if (!admin) return denied()
+    const settings = await preferences()
+    return settings
+      ? send(settings)
+      : send({ error: 'Workshop preferences unavailable. Check the database migration.' }, 503)
+  }
   if (view === 'alerts' || view === 'attention') {
     if (!office) return denied()
-    const kinds = admin ? [...adminKinds, 'Tool damage'] : ['Material use / return', 'Tool issue / return', 'Tool damage']
+    const kinds = admin
+      ? [...adminKinds, 'Tool damage']
+      : ['Material use / return', 'Tool issue / return', 'Tool damage']
     const countOnly = view === 'alerts'
-    const result = await db.from('workshop_requests')
-      .select('id,author_name,kind,detail,created_at,decision', {count:'exact',head:countOnly})
-      .is('decision',null).neq('author_id',user.id).in('kind',kinds)
-      .order('created_at',{ascending:true}).limit(100)
-    if (result.error) return send({error:'Cannot load alerts.'},503)
-    return send(countOnly ? {count:result.count} : {requests:result.data,kinds:[],count:result.count})
+    if (countOnly) {
+      const settings = await preferences()
+      if (settings && !settings[admin ? 'admin_alerts' : 'manager_alerts'])
+        return send({ count: 0, muted: true })
+    }
+    const result = await db
+      .from('workshop_requests')
+      .select('id,author_name,kind,detail,created_at,decision', { count: 'exact', head: countOnly })
+      .is('decision', null)
+      .neq('author_id', user.id)
+      .in('kind', kinds)
+      .order('created_at', { ascending: true })
+      .limit(100)
+    if (result.error) return send({ error: 'Cannot load alerts.' }, 503)
+    return send(
+      countOnly ? { count: result.count } : { requests: result.data, kinds: [], count: result.count },
+    )
   }
   if (view === 'requests') {
     let query = db
@@ -46,7 +87,7 @@ export async function GET(req: NextRequest) {
     const requests = await query.limit(100)
     if (requests.error)
       return send({ error: 'Workshop access setup unavailable. Check the SQL migration.' }, 503)
-    if (!admin) return send({ requests: requests.data, kinds: office ? adminKinds : staffKinds })
+    if (!admin) return send({ requests: requests.data, kinds: office ? adminKinds : await enabledKinds() })
     const [users, workers, links] = await Promise.all([
       db.from('app_users').select('id,username').eq('role', 'staff').eq('status', 'approved'),
       db.from('workshop_workers').select('id,worker_code,full_name').eq('is_active', true),
@@ -182,6 +223,21 @@ export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => null)
   if (!body) return invalid()
   const admin = user.role === 'admin'
+  if (body.action === 'preferences') {
+    if (!admin) return denied()
+    if (!Number.isSafeInteger(body.revision) || switches.some((key) => typeof body[key] !== 'boolean'))
+      return invalid()
+    const values = Object.fromEntries(switches.map((key) => [key, body[key]]))
+    const result = await db
+      .from('workshop_preferences')
+      .update({ ...values, updated_by: user.id })
+      .eq('id', 1)
+      .eq('revision', body.revision)
+      .select(fields)
+      .maybeSingle()
+    if (result.error) return send({ error: 'Could not save preferences.' }, 503)
+    return result.data ? send(result.data) : send({ error: 'Settings changed. Reload before saving.' }, 409)
+  }
   if (body.action === 'link' || body.action === 'unlink') {
     if (!admin) return denied()
     if (body.action === 'unlink') {
@@ -227,7 +283,7 @@ export async function POST(req: NextRequest) {
     const result = await q.select('id').single()
     return result.error ? invalid() : send({ ok: true })
   }
-  const kinds = user.role === 'manager' ? adminKinds : staffKinds
+  const kinds = user.role === 'manager' ? adminKinds : await enabledKinds()
   if (
     admin ||
     body.action !== 'request' ||

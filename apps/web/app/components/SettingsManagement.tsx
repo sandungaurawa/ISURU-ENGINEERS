@@ -1,5 +1,6 @@
 'use client'
 
+import WorkshopPreferences from './WorkshopPreferences'
 import { useState, type FormEvent } from 'react'
 import {
   BadgeCheck,
@@ -98,6 +99,7 @@ export default function SettingsManagement({ user }: { user: SettingsUser }) {
           {t('Manage your account, security and language preferences.')}
         </p>
       </header>
+      {user.role === 'admin' && <WorkshopPreferences />}
       <div className="grid items-start gap-5 xl:grid-cols-[2fr_3fr]">
         <div className="min-w-0 space-y-5">
           <section className={card}>
