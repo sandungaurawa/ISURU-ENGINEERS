@@ -1,4 +1,5 @@
 'use client'
+import { isBarUnit } from '@/lib/barBilling'
 
 import CustomerAdvances, { AdvancePreview } from './CustomerAdvances'
 
@@ -35,6 +36,8 @@ type Invoice = {
     job_code: string
     title: string
     customers: {
+      business_name?:string|null
+      billing_address?:string|null
       name: string
       phone: string | null
       email: string | null
@@ -326,7 +329,7 @@ export default function InvoicesManagement({
   const total = Math.max(0, subtotal - (Number(discount) || 0))
   const visibleRows = invoices.filter(item =>
     (!dueOnly || balance(item) > 0) &&
-    [item.invoice_number, item.jobs?.customers?.name, item.jobs?.title, item.jobs?.job_code]
+    [item.invoice_number, item.jobs?.customers?.name,item.jobs?.customers?.business_name, item.jobs?.title, item.jobs?.job_code]
       .some(value => value?.toLowerCase().includes(query.trim().toLowerCase())))
   const issued = invoices.filter(billable)
   const hasInvoiceDetails = Number(discount) !== 0 || lines.length > 1 ||
@@ -425,7 +428,7 @@ export default function InvoicesManagement({
                         <p className="mt-1 text-gray-500">{invoice.jobs?.job_code ?? '—'}</p>
                       </td>
                       <td data-label={t('Customer / Job')} className="px-5 py-4">
-                        <p className="text-gray-900">{invoice.jobs?.customers?.name ?? '—'}</p>
+                        <p className="text-gray-900">{invoice.jobs?.customers?.business_name||invoice.jobs?.customers?.name || '—'}</p>
                         <p className="mt-1 text-xs text-gray-500">{invoice.jobs?.title ?? '—'}</p>
                       </td>
                       <td data-label={t('Date / Due')} className="px-5 py-4 text-gray-600">
@@ -471,7 +474,7 @@ export default function InvoicesManagement({
                               <button type="button" disabled={saving} onClick={() => setAdvanceJob(invoice.job_id)}
                                 className="text-xs font-medium text-(--brand-brown) hover:underline">{t('Record advance')}</button>
                               <button type="button" disabled={saving} onClick={() => void invoiceAction(invoice, 'issue')} className="text-xs font-medium text-(--brand-brown) hover:underline disabled:opacity-50">{t('Issue')}</button>
-                              <button type="button" disabled={saving} onClick={() => void invoiceAction(invoice, 'void')} className="text-xs font-medium text-red-700 hover:underline disabled:opacity-50">{t('Void')}</button>
+                              {userRole === 'admin' && <button type="button" disabled={saving} onClick={() => void invoiceAction(invoice, 'void')} className="text-xs font-medium text-red-700 hover:underline disabled:opacity-50">{t('Void')}</button>}
                             </>
                           )}
                           {canManage && invoice.status === 'ISSUED' && (
@@ -480,7 +483,7 @@ export default function InvoicesManagement({
                                 setPayment({ ...emptyPayment, amount: outstanding.toFixed(2), payment_date: today() })
                                 setPaymentInvoice(invoice)
                               }} className="text-xs font-medium text-green-700 hover:underline">{t('Record payment')}</button>
-                              <button type="button" disabled={saving} onClick={() => void invoiceAction(invoice, 'void')} className="text-xs font-medium text-red-700 hover:underline disabled:opacity-50">{t('Void')}</button>
+                              {userRole === 'admin' && <button type="button" disabled={saving} onClick={() => void invoiceAction(invoice, 'void')} className="text-xs font-medium text-red-700 hover:underline disabled:opacity-50">{t('Void')}</button>}
                             </>
                           )}
                           {canManage && invoice.status === 'PARTIAL' && (
@@ -573,8 +576,8 @@ export default function InvoicesManagement({
                     </label>
                     <label className="min-w-0 sm:col-span-2">
                       <span className={labelClass}>{t('Quantity')}</span>
-                      <input aria-label={t('Quantity')} required type="number" min="0.001" step="0.001" value={line.quantity} onChange={(event) => setLines((current) => current.map((item, i) => i === index ? { ...item, quantity: event.target.value } : item))} className={inputClass} />
-                    </label>
+                      <input aria-label={t('Quantity')} required type="number" min={isBarUnit(line.unit)?1:0.001} step={isBarUnit(line.unit)?1:0.001} value={line.quantity} onChange={(event) => setLines((current) => current.map((item, i) => i === index ? { ...item, quantity: event.target.value } : item))} className={inputClass} />
+                    {isBarUnit(line.unit)&&<span className="block text-xs text-(--brand-brown)">Full bars only · offcuts stay in stock</span>}</label>
                     <label className="min-w-0 sm:col-span-2">
                       <span className={labelClass}>{t('Unit')}</span>
                       <input aria-label={t('Unit')} required maxLength={30} value={line.unit} onChange={(event) => setLines((current) => current.map((item, i) => i === index ? { ...item, unit: event.target.value } : item))} className={inputClass} />
@@ -685,8 +688,8 @@ export default function InvoicesManagement({
             </div>
             <section className="mt-6 border-l-4 border-[#b99469] bg-gray-50 px-4 py-3">
               <p className="text-xs font-semibold uppercase text-gray-500">{t('Bill to')}</p>
-              <p className="mt-1 font-semibold">{printInvoice.jobs?.customers?.name ?? '—'}</p>
-              {printInvoice.jobs?.customers?.address && <p className="mt-1 whitespace-pre-line text-sm text-gray-600">{printInvoice.jobs.customers.address}</p>}
+              <p className="mt-1 font-semibold">{printInvoice.jobs?.customers?.business_name||printInvoice.jobs?.customers?.name || '—'}</p>
+              {(printInvoice.jobs?.customers?.billing_address||printInvoice.jobs?.customers?.address) && <p className="mt-1 whitespace-pre-line text-sm text-gray-600">{printInvoice.jobs?.customers?.billing_address||printInvoice.jobs?.customers?.address}</p>}
               {printInvoice.jobs?.customers?.phone && <p className="mt-1 text-sm text-gray-600">{printInvoice.jobs.customers.phone}</p>}
               {printInvoice.jobs?.customers?.email && <p className="text-sm text-gray-600">{printInvoice.jobs.customers.email}</p>}
             </section>

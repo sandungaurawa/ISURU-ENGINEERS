@@ -25,7 +25,7 @@ export async function PATCH(request: NextRequest) {
       )
     }
 
-    const user = await getCurrentUser()
+    const user = await getCurrentUser({ allowStaff: true })
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }

@@ -117,10 +117,6 @@ const tabs: Record<string, string[][]> = {
     ['material-usage', 'Material Usage'],
     ['material-returns', 'Material Returns'],
   ],
-  'material-history': [
-    ['material-history', 'History & Reports'],
-    ['scrap', 'Scrap Management'],
-  ],
 }
 export default function WorkshopMaterials(props: Props) {
   const { section, role, go } = props

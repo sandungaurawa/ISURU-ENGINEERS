@@ -20,7 +20,7 @@ type CreatedUser = {
   status: string
 }
 
-const roles = ['admin', 'manager', 'cashier', 'staff']
+const roles = ['admin', 'manager', 'staff']
 
 export default function AdminUserManagement({ heading }: { heading: React.ReactNode }) {
   const [users, setUsers] = useState<PendingUser[]>([])

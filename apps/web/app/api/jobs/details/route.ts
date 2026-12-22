@@ -7,7 +7,7 @@ async function details(id: string) {
     return db.from(table).select(fields, { count: 'exact' }).eq('job_id', id)
   }
   const [quotes, stock, cuts, usage, work, expenses, invoices, advances, reservations] = await Promise.all([
-    query('quotations', 'quotation_number,status,total_amount,created_at,quotation_items(description,quantity,unit,line_total)'),
+    query('quotations', 'id,quotation_number,status,total_amount,created_at,quotation_items(description,quantity,unit,line_total)'),
     query('inventory_transactions', 'transaction_code,transaction_type,transaction_date,inventory_transaction_items(quantity,products(name,unit))')
       .eq('status','POSTED').in('transaction_type',['ISSUE','RETURN']),
     query('inventory_cut_batches', 'source_length,remaining_length,length_unit,created_at,inventory_cut_details(cut_length,line_cost,sequence_number)'),
@@ -26,6 +26,10 @@ async function details(id: string) {
     }
   }
   const sum = (values: number[]) => Math.round(values.reduce((a,b) => a + Number(b), 0) * 100) / 100
+  const converted=quotes.data?.find(q=>q.status==='CONVERTED')
+  const estimate=converted?await db.from('quotation_estimates').select('costs').eq('quotation_id',converted.id).maybeSingle():null
+  const costs=estimate?.data?.costs
+  const estimatedCost=costs?Number(costs.materials)+Number(costs.labour)+Number(costs.other):null
   const billed = invoices.data!.filter(i => ['ISSUED','PARTIAL','PAID'].includes(i.status))
   const revenue = sum(billed.map(i => i.total_amount))
   const paid = sum(billed.map(i => i.paid_amount))
@@ -36,7 +40,7 @@ async function details(id: string) {
   const other = sum(expenses.data!.map(e => e.amount))
   const cost = sum([materials, cutting, labour, other])
   return {
-    revenue, paid, credit, materials, cutting, labour, other, cost,
+    estimatedCost,revenue, paid, credit, materials, cutting, labour, other, cost,
     profit: billed.length ? sum([revenue, -cost]) : null,
     quotes: quotes.data!, stock: stock.data!, cuts: cuts.data!, usage: usage.data!,
     work: work.data!, expenses: expenses.data!, invoices: invoices.data!,

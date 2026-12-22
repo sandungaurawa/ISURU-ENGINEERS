@@ -9,7 +9,6 @@ export const materialSections: Record<string, string> = {
   'material-cutting': 'use-materials',
   'material-returns': 'use-materials',
   'material-usage': 'use-materials',
-  scrap: 'material-history',
 }
 export function priority(name?: string | null) {
   const key = (name || '').toLowerCase()

@@ -19,6 +19,7 @@ import ExpensesManagement from './components/ExpensesManagement'
 import InvoicesManagement from './components/InvoicesManagement'
 import LabourManagement from './components/LabourManagement'
 import ReportsManagement from './components/ReportsManagement'
+import WorkshopAccess from './components/WorkshopAccess'
 import SettingsManagement from './components/SettingsManagement'
 import JobTypesManagement from './components/JobTypesManagement'
 import JobsManagement from './components/JobsManagement'
@@ -48,10 +49,15 @@ export default function Home() {
   const [submitting, setSubmitting] = useState(false)
   const [isRegister, setIsRegister] = useState(false)
   const [stockProduct,setStockProduct]=useState('')
-  function openMaterial(section:string,id=''){setStockProduct(id);setActiveSection(section);window.scrollTo(0,0)}
+  const [fromScrap,setFromScrap]=useState(false)
+  function openMaterial(section:string,id=''){setFromScrap(false);setStockProduct(id);setActiveSection(section);window.scrollTo(0,0)}
   const [requestedSection, setActiveSection] = useState('dashboard')
   const toolPage = toolPages.find(([id])=>id===requestedSection)
-  const activeSection = (requestedSection === 'expenses' && !canAccessExpenses(user?.role)) ||
+  const office = user?.role === 'admin' || user?.role === 'manager'
+  const activeSection = !office
+    ? (['dashboard','work','stock','catalogue','equipment','records','settings','requests'].includes(requestedSection) ? requestedSection : 'dashboard')
+    : (user?.role !== 'admin' && ['users','audit-log','user-guide'].includes(requestedSection)) ||
+    (requestedSection === 'expenses' && !canAccessExpenses(user?.role)) ||
     (toolPage && !canUseTools(user?.role))
     ? 'dashboard' : requestedSection === 'stock-detail' ? 'inventory' : requestedSection
   const [jobSearch,setJobSearch]=useState('')
@@ -418,9 +424,12 @@ export default function Home() {
           user={user}
           onLogout={handleLogout}
           activeSection={activeSection}
-          onSectionChange={section=>{setJobSearch("");setStockProduct("");setActiveSection(section)}}
+          onSectionChange={section=>{setJobSearch("");openMaterial(section)}}
         >
-        {activeSection === 'dashboard' && (
+        {(activeSection === 'requests' || (!office && activeSection !== 'settings')) && (
+          <WorkshopAccess key={activeSection} role={user.role} section={activeSection} go={setActiveSection} />
+        )}
+        {office && activeSection === 'dashboard' && (
           <WorkshopDashboard name={user.full_name||user.username} role={user.role}
             navigate={(section,code)=>{setJobSearch(section==='jobs'?code??'':'');openMaterial(section,section==='inventory'?code:'')}}/>
         )}
@@ -527,7 +536,10 @@ export default function Home() {
         )}
 
         {activeSection === 'scrap' && (
-          <ScrapManagement userRole={user.role} />
+          <ScrapManagement userRole={user.role} openMaterials={() => {
+            openMaterial('products')
+            setFromScrap(true)
+          }} />
         )}
 
         {activeSection === 'material-returns' && (
@@ -540,7 +552,7 @@ export default function Home() {
         )}
 
         {activeSection === 'products' && (
-          <ProductsManagement userRole={user.role} go={openMaterial} />
+          <ProductsManagement userRole={user.role} go={openMaterial} fromScrap={fromScrap} />
         )}
 
         {/* Suppliers Management */}

@@ -106,13 +106,17 @@ function formatMoney(value: number) {
 
 export default function ScrapManagement({
   userRole,
+  openMaterials,
 }: {
   userRole: string
+  openMaterials: () => void
 }) {
   const canManage = ['admin', 'manager'].includes(userRole.toLowerCase())
   const [materials, setMaterials] = useState<Material[]>([])
   const [issues, setIssues] = useState<Issue[]>([])
   const [scraps, setScraps] = useState<ScrapRecord[]>([])
+  const [existing, setExisting] = useState(true)
+  const [label, setLabel] = useState('')
   const [productId, setProductId] = useState('')
   const [availablePieces, setAvailablePieces] = useState<AvailablePiece[]>([])
   const [loadingPieces, setLoadingPieces] = useState(false)
@@ -129,6 +133,8 @@ export default function ScrapManagement({
   const [saleReference, setSaleReference] = useState('')
   const [saleNotes, setSaleNotes] = useState('')
   const [loading, setLoading] = useState(true)
+  const [failed, setFailed] = useState(false)
+  const [revision, refresh] = useState(0)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
@@ -149,8 +155,7 @@ export default function ScrapManagement({
 
     if (failedResponse) {
       throw new Error(
-        failedResponse.data.error ||
-          `Request failed (${failedResponse.response.status}).`
+        failedResponse.data.error || `Request failed (${failedResponse.response.status}).`,
       )
     }
 
@@ -171,11 +176,11 @@ export default function ScrapManagement({
               item.product_id === productId &&
               item.tracking_method === 'INDIVIDUAL' &&
               item.inventory_item_id !== null &&
-              item.inventory_status === 'ISSUED'
+              item.inventory_status === 'ISSUED',
           )
-          .map((item) => ({ issue, item }))
+          .map((item) => ({ issue, item })),
       ),
-    [issues, productId]
+    [issues, productId],
   )
   const eligibleBulkIssueLines = useMemo(
     () =>
@@ -186,13 +191,11 @@ export default function ScrapManagement({
               item.product_id === productId &&
               item.tracking_method === 'BULK' &&
               Number(item.outstanding_quantity) > 0 &&
-              ['kg', 'kilogram', 'kilograms'].includes(
-                item.unit.trim().toLowerCase()
-              )
+              ['kg', 'kilogram', 'kilograms'].includes(item.unit.trim().toLowerCase()),
           )
-          .map((item) => ({ issue, item }))
+          .map((item) => ({ issue, item })),
       ),
-    [issues, productId]
+    [issues, productId],
   )
 
   useEffect(() => {
@@ -208,11 +211,8 @@ export default function ScrapManagement({
         }
       } catch (loadError) {
         if (!cancelled) {
-          setError(
-            loadError instanceof Error
-              ? loadError.message
-              : 'Unable to load scrap data.'
-          )
+          setFailed(true)
+          setError(loadError instanceof Error ? loadError.message : 'Unable to load scrap data.')
         }
       } finally {
         if (!cancelled) setLoading(false)
@@ -223,7 +223,7 @@ export default function ScrapManagement({
     return () => {
       cancelled = true
     }
-  }, [loadData])
+  }, [loadData, revision])
 
   useEffect(() => {
     const material = selectedMaterial
@@ -248,7 +248,7 @@ export default function ScrapManagement({
           setError(
             loadError instanceof Error
               ? loadError.message
-              : 'Unable to load available inventory pieces.'
+              : 'Unable to load available inventory pieces.',
           )
         }
       } finally {
@@ -277,7 +277,7 @@ export default function ScrapManagement({
 
   async function handleRecordScrap(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!selectedMaterial) {
+    if (!existing && !selectedMaterial) {
       setError('Select a material for the scrap record.')
       return
     }
@@ -286,7 +286,7 @@ export default function ScrapManagement({
     let issueTransactionId: string | null = null
     let sourceIssueItemId: string | null = null
 
-    if (selectedMaterial.tracking_method === 'INDIVIDUAL') {
+    if (!existing && selectedMaterial?.tracking_method === 'INDIVIDUAL') {
       if (sourceSelection.startsWith('available:')) {
         inventoryItemId = sourceSelection.slice('available:'.length)
       } else if (sourceSelection.startsWith('issued:')) {
@@ -294,14 +294,13 @@ export default function ScrapManagement({
         issueTransactionId = issueId ?? null
         inventoryItemId =
           eligibleIssuedPieces.find(
-            ({ issue, item }) =>
-              issue.id === issueId && item.id === issueItemId
+            ({ issue, item }) => issue.id === issueId && item.id === issueItemId,
           )?.item.inventory_item_id ?? null
       } else {
         setError('Select an available stock piece or an issued piece.')
         return
       }
-    } else if (bulkIssueItemId) {
+    } else if (!existing && bulkIssueItemId) {
       sourceIssueItemId = bulkIssueItemId
     }
 
@@ -313,8 +312,7 @@ export default function ScrapManagement({
       weight <= 0 ||
       !Number.isFinite(cost) ||
       cost < 0 ||
-      (salePrice !== null &&
-        (!Number.isFinite(salePrice) || salePrice < 0))
+      (salePrice !== null && (!Number.isFinite(salePrice) || salePrice < 0))
     ) {
       setError('Enter a valid scrap weight and cost/selling prices.')
       return
@@ -328,7 +326,9 @@ export default function ScrapManagement({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          product_id: selectedMaterial.id,
+          origin: existing ? 'existing' : 'stock',
+          label: existing ? label.trim() : undefined,
+          product_id: existing ? null : selectedMaterial?.id,
           weight_kg: weight,
           cost_per_kg: cost,
           selling_price_per_kg: salePrice,
@@ -352,6 +352,7 @@ export default function ScrapManagement({
       setLoadingPieces(false)
       setSourceSelection('')
       setBulkIssueItemId('')
+      setLabel('')
       setWeightKg('')
       setCostPerKg('')
       setSellingPricePerKg('')
@@ -359,9 +360,7 @@ export default function ScrapManagement({
       setSuccess('Scrap material recorded successfully.')
     } catch (submitError) {
       setError(
-        submitError instanceof Error
-          ? submitError.message
-          : 'Unable to record scrap material.'
+        submitError instanceof Error ? submitError.message : 'Unable to record scrap material.',
       )
     } finally {
       setSaving(false)
@@ -370,14 +369,8 @@ export default function ScrapManagement({
 
   function openSaleForm(scrap: ScrapRecord) {
     setActiveSaleId(scrap.id)
-    setSaleWeightKg(
-      formatQuantity(scrap.weight_kg - scrap.sold_weight_kg).replace(/,/g, '')
-    )
-    setSalePricePerKg(
-      scrap.selling_price_per_kg === null
-        ? ''
-        : String(scrap.selling_price_per_kg)
-    )
+    setSaleWeightKg(formatQuantity(scrap.weight_kg - scrap.sold_weight_kg).replace(/,/g, ''))
+    setSalePricePerKg(scrap.selling_price_per_kg === null ? '' : String(scrap.selling_price_per_kg))
     setBuyerName('')
     setSaleReference('')
     setSaleNotes('')
@@ -385,10 +378,7 @@ export default function ScrapManagement({
     setSuccess('')
   }
 
-  async function handleSellScrap(
-    event: FormEvent<HTMLFormElement>,
-    scrap: ScrapRecord
-  ) {
+  async function handleSellScrap(event: FormEvent<HTMLFormElement>, scrap: ScrapRecord) {
     event.preventDefault()
     const weight = Number(saleWeightKg)
     const price = salePricePerKg ? Number(salePricePerKg) : null
@@ -430,11 +420,7 @@ export default function ScrapManagement({
       setActiveSaleId('')
       setSuccess('Scrap sale recorded successfully.')
     } catch (submitError) {
-      setError(
-        submitError instanceof Error
-          ? submitError.message
-          : 'Unable to record scrap sale.'
-      )
+      setError(submitError instanceof Error ? submitError.message : 'Unable to record scrap sale.')
     } finally {
       setSaving(false)
     }
@@ -456,208 +442,285 @@ export default function ScrapManagement({
       <div>
         <h1 className="text-2xl font-bold text-gray-900">Scrap Management</h1>
         <p className="mt-1 text-sm text-gray-600">
-          Record scrap weight and value separately from reusable offcuts, then
-          track partial or full scrap sales.
+          Record scrap weight and value separately from reusable offcuts, then track partial or full
+          scrap sales.
         </p>
       </div>
 
-      <form
-        onSubmit={handleRecordScrap}
-        className="space-y-5 rounded-xl border border-gray-200 bg-white p-5 shadow-sm"
-      >
-        <div>
-          <h2 className="text-lg font-semibold text-gray-900">
-            Record scrap material
-          </h2>
-        </div>
-
-        <div className="grid gap-4 md:grid-cols-2">
-          <div>
-            <label htmlFor="scrap-product" className={labelClass}>
-              Material *
-            </label>
-            <select
-              id="scrap-product"
-              className={inputClass}
-              value={productId}
-              onChange={(event) => resetScrapSource(event.target.value)}
-              disabled={loading || saving}
-            >
-              <option value="">Select material</option>
-              {materials.map((material) => (
-                <option key={material.id} value={material.id}>
-                  {material.sku} — {material.name} ({material.tracking_method})
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {selectedMaterial?.tracking_method === 'INDIVIDUAL' ? (
-            <div>
-              <label htmlFor="scrap-source-piece" className={labelClass}>
-                Source piece *
-              </label>
-              <select
-                id="scrap-source-piece"
-                className={inputClass}
-                value={sourceSelection}
-                onChange={(event) => setSourceSelection(event.target.value)}
-                disabled={saving || loadingPieces}
-              >
-                <option value="">
-                  {loadingPieces ? 'Loading pieces...' : 'Select source piece'}
-                </option>
-                <optgroup label="Available in inventory">
-                  {availablePieces.map((piece) => (
-                    <option
-                      key={piece.id}
-                      value={`available:${piece.id}`}
-                    >
-                      {piece.inventory_code}
-                      {piece.current_length
-                        ? ` · ${formatLength(Number(piece.current_length), piece.length_unit)}`
-                        : ''}
-                    </option>
-                  ))}
-                </optgroup>
-                <optgroup label="Issued to jobs">
-                  {eligibleIssuedPieces.map(({ issue, item }) => (
-                    <option
-                      key={`${issue.id}-${item.id}`}
-                      value={`issued:${issue.id}:${item.id}`}
-                    >
-                      {item.inventory_code ?? 'Piece'} · {issue.job_code} ·{' '}
-                      {issue.transaction_code}
-                    </option>
-                  ))}
-                </optgroup>
-              </select>
-              <p className="mt-1 text-xs text-gray-500">
-                Available pieces are removed from stock. Issued pieces are
-                associated with their job and are not deducted again.
-              </p>
-            </div>
-          ) : selectedMaterial &&
-            selectedMaterial.tracking_method === 'BULK' &&
-            ['kg', 'kilogram', 'kilograms'].includes(
-              selectedMaterial.unit.trim().toLowerCase()
-            ) ? (
-            <div>
-              <label htmlFor="scrap-bulk-issue" className={labelClass}>
-                Source job issue (optional)
-              </label>
-              <select
-                id="scrap-bulk-issue"
-                className={inputClass}
-                value={bulkIssueItemId}
-                onChange={(event) => setBulkIssueItemId(event.target.value)}
-                disabled={saving}
-              >
-                <option value="">Record without linking an issue</option>
-                {eligibleBulkIssueLines.map(({ issue, item }) => (
-                  <option key={item.id} value={item.id}>
-                    {issue.transaction_code} · {issue.job_code} ·{' '}
-                    {formatQuantity(item.outstanding_quantity)} kg remaining
-                  </option>
-                ))}
-              </select>
-              <p className="mt-1 text-xs text-gray-500">
-                Linked scrap weight counts as consumed against the issued
-                kilogram quantity.
-              </p>
-            </div>
-          ) : (
-            <div className="flex items-end text-sm text-gray-500">
-              This record does not change stock unless a source is selected.
-            </div>
-          )}
-
-          <div>
-            <label htmlFor="scrap-weight" className={labelClass}>
-              Scrap weight (kg) *
-            </label>
-            <input
-              id="scrap-weight"
-              type="number"
-              min="0.001"
-              step="0.001"
-              value={weightKg}
-              onChange={(event) => setWeightKg(event.target.value)}
-              disabled={saving}
-              className={inputClass}
-            />
-          </div>
-          <div>
-            <label htmlFor="scrap-cost" className={labelClass}>
-              Cost per kg (LKR) *
-            </label>
-            <input
-              id="scrap-cost"
-              type="number"
-              min="0"
-              step="0.01"
-              value={costPerKg}
-              onChange={(event) => setCostPerKg(event.target.value)}
-              disabled={saving}
-              className={inputClass}
-            />
-          </div>
-          <div>
-            <label htmlFor="scrap-selling-price" className={labelClass}>
-              Expected selling price per kg (LKR)
-            </label>
-            <input
-              id="scrap-selling-price"
-              type="number"
-              min="0"
-              step="0.01"
-              value={sellingPricePerKg}
-              onChange={(event) => setSellingPricePerKg(event.target.value)}
-              disabled={saving}
-              className={inputClass}
-            />
-          </div>
-        </div>
-
-        <div>
-          <label htmlFor="scrap-notes" className={labelClass}>
-            Notes
-          </label>
-          <input
-            id="scrap-notes"
-            maxLength={2000}
-            value={notes}
-            onChange={(event) => setNotes(event.target.value)}
+      <div className="flex flex-wrap gap-2 rounded-xl border border-(--brand-line) bg-white p-2">
+        {[true, false].map((mode) => (
+          <button
+            type="button"
+            key={String(mode)}
             disabled={saving}
-            className={inputClass}
-          />
-        </div>
-
-        {error && (
-          <p role="alert" className="text-sm text-red-700">
-            {error}
-          </p>
-        )}
-        {success && (
-          <p role="status" className="text-sm text-green-700">
-            {success}
-          </p>
-        )}
-
-        <button
-          type="submit"
-          disabled={loading || saving || !productId}
-          className="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+            aria-pressed={existing === mode}
+            onClick={() => {
+              if (existing !== mode) {
+                resetScrapSource('')
+                setExisting(mode)
+                setLabel('')
+                setWeightKg('')
+                setNotes('')
+              }
+            }}
+            className="rounded-lg px-4 py-2 text-sm font-medium aria-pressed:bg-(--brand-brown) aria-pressed:text-white"
+          >
+            {mode ? 'Existing scrap' : 'From materials'}
+          </button>
+        ))}
+      </div>
+      {error && (
+        <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
+          {error}
+        </p>
+      )}
+      {success && (
+        <p role="status" className="rounded-lg bg-green-50 p-3 text-sm text-green-700">
+          {success}
+        </p>
+      )}
+      {loading ? (
+        <p role="status">Loading materials…</p>
+      ) : failed || (!existing && !materials.length) ? (
+        <section className="space-y-3 rounded-xl border border-(--brand-line) bg-white p-5 shadow-sm">
+          <h2 className="text-lg font-semibold">
+            {failed ? 'Scrap data unavailable' : 'No active materials'}
+          </h2>
+          {!failed && (
+            <p className="text-sm text-stone-600">
+              To record material scrap, activate an existing material or add a new one. Previous
+              scrap records stay available.
+            </p>
+          )}
+          <div className="flex flex-wrap gap-2">
+            {!failed && (
+              <button
+                onClick={openMaterials}
+                className="rounded-lg bg-(--brand-brown) px-4 py-2.5 text-sm font-semibold text-white"
+              >
+                Manage materials
+              </button>
+            )}
+            <button
+              disabled={saving}
+              className="rounded-lg border border-(--brand-line) px-4 py-2.5 text-sm"
+              onClick={() => {
+                setError('')
+                setLoading(true)
+                setFailed(false)
+                refresh((n) => n + 1)
+              }}
+            >
+              {failed ? 'Retry' : 'Refresh'}
+            </button>
+          </div>
+        </section>
+      ) : (
+        <form
+          onSubmit={handleRecordScrap}
+          className="space-y-5 rounded-xl border border-gray-200 bg-white p-5 shadow-sm"
         >
-          {saving ? 'Recording scrap...' : 'Record scrap'}
-        </button>
-      </form>
+          <div>
+            <h2 className="text-lg font-semibold text-gray-900">
+              {existing ? 'Record existing workshop scrap' : 'Record scrap material'}
+            </h2>
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-2">
+            {existing ? (
+              <>
+                <label className={labelClass}>
+                  Scrap type *
+                  <input
+                    required
+                    maxLength={120}
+                    disabled={saving}
+                    className={inputClass}
+                    placeholder="Mixed steel, old iron, aluminium…"
+                    value={label}
+                    onChange={(e) => setLabel(e.target.value)}
+                  />
+                </label>
+                <p className="self-center text-sm text-stone-600">
+                  For scrap already in the workshop. No job or stock deduction. Exclude reusable
+                  offcuts and scrap already recorded.
+                </p>
+              </>
+            ) : (
+              <>
+                <div>
+                  <label htmlFor="scrap-product" className={labelClass}>
+                    Material *
+                  </label>
+                  <select
+                    id="scrap-product"
+                    className={inputClass}
+                    value={productId}
+                    onChange={(event) => resetScrapSource(event.target.value)}
+                    disabled={loading || saving}
+                  >
+                    <option value="">Select material</option>
+                    {materials.map((material) => (
+                      <option key={material.id} value={material.id}>
+                        {material.sku} — {material.name} ({material.tracking_method})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {selectedMaterial?.tracking_method === 'INDIVIDUAL' ? (
+                  <div>
+                    <label htmlFor="scrap-source-piece" className={labelClass}>
+                      Source piece *
+                    </label>
+                    <select
+                      id="scrap-source-piece"
+                      className={inputClass}
+                      value={sourceSelection}
+                      onChange={(event) => setSourceSelection(event.target.value)}
+                      disabled={saving || loadingPieces}
+                    >
+                      <option value="">
+                        {loadingPieces ? 'Loading pieces...' : 'Select source piece'}
+                      </option>
+                      <optgroup label="Available in inventory">
+                        {availablePieces.map((piece) => (
+                          <option key={piece.id} value={`available:${piece.id}`}>
+                            {piece.inventory_code}
+                            {piece.current_length
+                              ? ` · ${formatLength(Number(piece.current_length), piece.length_unit)}`
+                              : ''}
+                          </option>
+                        ))}
+                      </optgroup>
+                      <optgroup label="Issued to jobs">
+                        {eligibleIssuedPieces.map(({ issue, item }) => (
+                          <option
+                            key={`${issue.id}-${item.id}`}
+                            value={`issued:${issue.id}:${item.id}`}
+                          >
+                            {item.inventory_code ?? 'Piece'} · {issue.job_code} ·{' '}
+                            {issue.transaction_code}
+                          </option>
+                        ))}
+                      </optgroup>
+                    </select>
+                    <p className="mt-1 text-xs text-gray-500">
+                      Available pieces are removed from stock. Issued pieces are associated with
+                      their job and are not deducted again.
+                    </p>
+                  </div>
+                ) : selectedMaterial &&
+                  selectedMaterial.tracking_method === 'BULK' &&
+                  ['kg', 'kilogram', 'kilograms'].includes(
+                    selectedMaterial.unit.trim().toLowerCase(),
+                  ) ? (
+                  <div>
+                    <label htmlFor="scrap-bulk-issue" className={labelClass}>
+                      Source job issue (optional)
+                    </label>
+                    <select
+                      id="scrap-bulk-issue"
+                      className={inputClass}
+                      value={bulkIssueItemId}
+                      onChange={(event) => setBulkIssueItemId(event.target.value)}
+                      disabled={saving}
+                    >
+                      <option value="">Record without linking an issue</option>
+                      {eligibleBulkIssueLines.map(({ issue, item }) => (
+                        <option key={item.id} value={item.id}>
+                          {issue.transaction_code} · {issue.job_code} ·{' '}
+                          {formatQuantity(item.outstanding_quantity)} kg remaining
+                        </option>
+                      ))}
+                    </select>
+                    <p className="mt-1 text-xs text-gray-500">
+                      Linked scrap weight counts as consumed against the issued kilogram quantity.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="flex items-end text-sm text-gray-500">
+                    This record does not change stock unless a source is selected.
+                  </div>
+                )}
+              </>
+            )}
+            <div>
+              <label htmlFor="scrap-weight" className={labelClass}>
+                Scrap weight (kg) *
+              </label>
+              <input
+                id="scrap-weight"
+                type="number"
+                min="0.001"
+                step="0.001"
+                value={weightKg}
+                onChange={(event) => setWeightKg(event.target.value)}
+                disabled={saving}
+                className={inputClass}
+              />
+            </div>
+            <div>
+              <label htmlFor="scrap-cost" className={labelClass}>
+                Cost per kg (LKR) {existing ? '· blank counts as zero' : '*'}
+              </label>
+              <input
+                id="scrap-cost"
+                type="number"
+                min="0"
+                step="0.01"
+                value={costPerKg}
+                onChange={(event) => setCostPerKg(event.target.value)}
+                disabled={saving}
+                className={inputClass}
+              />
+            </div>
+            <div>
+              <label htmlFor="scrap-selling-price" className={labelClass}>
+                Expected selling price per kg (LKR)
+              </label>
+              <input
+                id="scrap-selling-price"
+                type="number"
+                min="0"
+                step="0.01"
+                value={sellingPricePerKg}
+                onChange={(event) => setSellingPricePerKg(event.target.value)}
+                disabled={saving}
+                className={inputClass}
+              />
+            </div>
+          </div>
+
+          <div>
+            <label htmlFor="scrap-notes" className={labelClass}>
+              Notes
+            </label>
+            <input
+              id="scrap-notes"
+              maxLength={2000}
+              value={notes}
+              onChange={(event) => setNotes(event.target.value)}
+              disabled={saving}
+              className={inputClass}
+            />
+          </div>
+
+          <button
+            type="submit"
+            disabled={loading || saving || (existing ? !label.trim() : !productId)}
+            className="rounded-lg bg-(--brand-brown) px-4 py-2.5 text-sm font-semibold text-white hover:bg-(--brand-brown-dark) disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {saving ? 'Recording scrap...' : 'Record scrap'}
+          </button>
+        </form>
+      )}
 
       <section className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
         <div className="border-b border-gray-200 px-5 py-4">
           <h2 className="text-lg font-semibold text-gray-900">Scrap records</h2>
         </div>
-        {loading ? (
+        {failed ? null : loading ? (
           <p className="p-5 text-sm text-gray-500">Loading scrap records...</p>
         ) : scraps.length === 0 ? (
           <p className="p-5 text-sm text-gray-500">No scrap records found.</p>
@@ -670,17 +733,12 @@ export default function ScrapManagement({
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
                       <h3 className="font-semibold text-gray-900">
-                        {scrap.scrap_code} · {scrap.product_sku} —{' '}
-                        {scrap.product_name}
+                        {scrap.scrap_code} · {scrap.product_sku} — {scrap.product_name}
                       </h3>
                       <p className="mt-1 text-sm text-gray-500">
                         {scrap.transaction_code}
-                        {scrap.inventory_code
-                          ? ` · ${scrap.inventory_code}`
-                          : ''}
-                        {scrap.source_issue_code
-                          ? ` · ${scrap.source_issue_code}`
-                          : ''}
+                        {scrap.inventory_code ? ` · ${scrap.inventory_code}` : ''}
+                        {scrap.source_issue_code ? ` · ${scrap.source_issue_code}` : ''}
                         {scrap.job_code ? ` · ${scrap.job_code}` : ''}
                         {' · '}
                         {new Date(scrap.created_at).toLocaleString('en-LK')}
@@ -707,8 +765,7 @@ export default function ScrapManagement({
                       Sold: <strong>{formatQuantity(scrap.sold_weight_kg)} kg</strong>
                     </p>
                     <p>
-                      Remaining:{' '}
-                      <strong>{formatQuantity(remainingWeight)} kg</strong>
+                      Remaining: <strong>{formatQuantity(remainingWeight)} kg</strong>
                     </p>
                     <p>
                       Cost/kg: <strong>LKR {formatMoney(scrap.cost_per_kg)}</strong>
@@ -735,10 +792,7 @@ export default function ScrapManagement({
                           className="grid gap-3 rounded-lg bg-gray-50 p-4 md:grid-cols-2"
                         >
                           <div>
-                            <label
-                              htmlFor={`sale-weight-${scrap.id}`}
-                              className={labelClass}
-                            >
+                            <label htmlFor={`sale-weight-${scrap.id}`} className={labelClass}>
                               Sale weight (kg)
                             </label>
                             <input
@@ -748,18 +802,13 @@ export default function ScrapManagement({
                               max={remainingWeight}
                               step="0.001"
                               value={saleWeightKg}
-                              onChange={(event) =>
-                                setSaleWeightKg(event.target.value)
-                              }
+                              onChange={(event) => setSaleWeightKg(event.target.value)}
                               disabled={saving}
                               className={inputClass}
                             />
                           </div>
                           <div>
-                            <label
-                              htmlFor={`sale-price-${scrap.id}`}
-                              className={labelClass}
-                            >
+                            <label htmlFor={`sale-price-${scrap.id}`} className={labelClass}>
                               Selling price per kg (LKR)
                             </label>
                             <input
@@ -769,63 +818,46 @@ export default function ScrapManagement({
                               step="0.01"
                               required
                               value={salePricePerKg}
-                              onChange={(event) =>
-                                setSalePricePerKg(event.target.value)
-                              }
+                              onChange={(event) => setSalePricePerKg(event.target.value)}
                               disabled={saving}
                               className={inputClass}
                             />
                           </div>
                           <div>
-                            <label
-                              htmlFor={`sale-buyer-${scrap.id}`}
-                              className={labelClass}
-                            >
+                            <label htmlFor={`sale-buyer-${scrap.id}`} className={labelClass}>
                               Buyer (optional)
                             </label>
                             <input
                               id={`sale-buyer-${scrap.id}`}
                               maxLength={150}
                               value={buyerName}
-                              onChange={(event) =>
-                                setBuyerName(event.target.value)
-                              }
+                              onChange={(event) => setBuyerName(event.target.value)}
                               disabled={saving}
                               className={inputClass}
                             />
                           </div>
                           <div>
-                            <label
-                              htmlFor={`sale-reference-${scrap.id}`}
-                              className={labelClass}
-                            >
+                            <label htmlFor={`sale-reference-${scrap.id}`} className={labelClass}>
                               Sale reference (optional)
                             </label>
                             <input
                               id={`sale-reference-${scrap.id}`}
                               maxLength={100}
                               value={saleReference}
-                              onChange={(event) =>
-                                setSaleReference(event.target.value)
-                              }
+                              onChange={(event) => setSaleReference(event.target.value)}
                               disabled={saving}
                               className={inputClass}
                             />
                           </div>
                           <div className="md:col-span-2">
-                            <label
-                              htmlFor={`sale-notes-${scrap.id}`}
-                              className={labelClass}
-                            >
+                            <label htmlFor={`sale-notes-${scrap.id}`} className={labelClass}>
                               Sale notes
                             </label>
                             <input
                               id={`sale-notes-${scrap.id}`}
                               maxLength={2000}
                               value={saleNotes}
-                              onChange={(event) =>
-                                setSaleNotes(event.target.value)
-                              }
+                              onChange={(event) => setSaleNotes(event.target.value)}
                               disabled={saving}
                               className={inputClass}
                             />
@@ -862,30 +894,24 @@ export default function ScrapManagement({
 
                   {scrap.sales.length > 0 && (
                     <div className="mt-4 border-t border-gray-100 pt-3">
-                      <h4 className="text-sm font-semibold text-gray-800">
-                        Sale history
-                      </h4>
+                      <h4 className="text-sm font-semibold text-gray-800">Sale history</h4>
                       <ul className="mt-2 space-y-2 text-sm text-gray-600">
                         {scrap.sales.map((sale) => (
                           <li key={sale.id}>
-                            {sale.sale_code} · {formatQuantity(sale.weight_kg)} kg ·
-                            {' '}LKR {formatMoney(sale.selling_price_per_kg)}/kg ·
-                            {' '}LKR {formatMoney(sale.total_value)}
+                            {sale.sale_code} · {formatQuantity(sale.weight_kg)} kg · LKR{' '}
+                            {formatMoney(sale.selling_price_per_kg)}/kg · LKR{' '}
+                            {formatMoney(sale.total_value)}
                             {sale.buyer_name ? ` · ${sale.buyer_name}` : ''}
                             {' · '}
                             {new Date(sale.sold_at).toLocaleString('en-LK')}
-                            {sale.reference_number
-                              ? ` · Ref: ${sale.reference_number}`
-                              : ''}
+                            {sale.reference_number ? ` · Ref: ${sale.reference_number}` : ''}
                             {sale.notes ? ` · ${sale.notes}` : ''}
                           </li>
                         ))}
                       </ul>
                     </div>
                   )}
-                  {scrap.notes && (
-                    <p className="mt-3 text-sm text-gray-500">{scrap.notes}</p>
-                  )}
+                  {scrap.notes && <p className="mt-3 text-sm text-gray-500">{scrap.notes}</p>}
                 </article>
               )
             })}

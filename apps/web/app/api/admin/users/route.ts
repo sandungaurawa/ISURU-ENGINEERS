@@ -232,6 +232,9 @@ export async function PATCH(request: Request) {
       )
     }
 
+    if (role === 'cashier' && targetUser.role !== 'cashier') {
+      return NextResponse.json({error:'Select Staff, Manager or Admin.'},{status:400})
+    }
     // Protect the last active administrator
     const removesAdminAccess =
       targetUser.role === 'admin' &&

@@ -138,7 +138,8 @@ export function TransferDetails({ bank, reference }: { bank: Bank; reference?: s
   )
 }
 
-export function PrintOptions({ reference, close, print }: {
+export function PrintOptions({ reference, close, print, actionLabel }: {
+  actionLabel?: string
   reference: string
   close: () => void
   print: (bank: Bank | null) => void
@@ -156,11 +157,11 @@ export function PrintOptions({ reference, close, print }: {
   return (
     <dialog ref={dialog} onCancel={close} aria-labelledby="print-title"
       className="m-auto max-h-[90dvh] w-[92vw] max-w-lg rounded-xl bg-white p-6 shadow-xl backdrop:bg-black/50">
-      <h2 id="print-title" className="text-lg font-bold">{t('Print')} · {reference}</h2>
+      <h2 id="print-title" className="text-lg font-bold">{actionLabel ?? t('Print')} · {reference}</h2>
       <label className="mt-4 block text-sm font-medium">
         {t('Receiving bank account')}
         <select className={input} value={selected} onChange={event => setSelected(event.target.value)}>
-          <option value="">{t('Print without bank details')}</option>
+          <option value="">{actionLabel ? 'Without bank details' : t('Print without bank details')}</option>
           {active.map(a => <option key={a.id} value={a.id}>
             {a.bank_name} · {a.branch} · •••• {a.last_four}
           </option>)}
@@ -178,7 +179,7 @@ export function PrintOptions({ reference, close, print }: {
       <div className="mt-5 flex justify-end gap-5 text-sm">
         <button onClick={close}>{t('Cancel')}</button>
         <button onClick={() => print(bank ?? null)} className="rounded-lg bg-(--brand-brown) px-5 py-2 text-white">
-          {t('Print')}
+          {actionLabel ?? t('Print')}
         </button>
       </div>
     </dialog>

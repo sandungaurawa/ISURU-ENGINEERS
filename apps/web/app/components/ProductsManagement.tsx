@@ -119,6 +119,33 @@ const stockUnits = [
   'Feet',
 ];
 
+function stockUnitsFor(name: string): string[] {
+  const key = name.trim().toLowerCase();
+  if (/\bwelding rods?\b/.test(key)) return ['Packet', 'Kg'];
+  if (/\belectrodes?\b/.test(key)) return ['Piece', 'Kg'];
+  if (/\b(bars?|pipes?|tubes?|channels?|beams?|steel rods?)$/.test(key)) return ['Bar', 'Piece'];
+  if (/\bsheets?$/.test(key)) return ['Sheet', 'Piece'];
+  if (/\b(wires?|cables?)$/.test(key)) return ['Meter', 'Feet'];
+  if (/\b(paint|primer|thinner)$/.test(key)) return ['Litre'];
+  if (key === 'cement') return ['Bag', 'Kg'];
+  if (key === 'sand') return ['Cube', 'Bag'];
+  if (key === 'metal') return ['Piece', 'Kg', 'Cube'];
+  if (/\b(bolts?|nuts?|screws?)$/.test(key)) return ['Piece', 'Kg'];
+  if (
+    /\b(discs?|disks?|wheels?|bits?|lights?|sockets?|bricks?|brushes|accessories|grill katu)$/.test(
+      key,
+    )
+  )
+    return ['Piece'];
+  return stockUnits;
+}
+
+function trackingDefaults(name: string): Pick<ProductForm, 'tracking_method' | 'unit'> {
+  const units = stockUnitsFor(name);
+  const unit = units === stockUnits ? 'Piece' : units[0];
+  return { tracking_method: unit === 'Bar' || unit === 'Sheet' ? 'INDIVIDUAL' : 'BULK', unit };
+}
+
 const emptyForm: ProductForm = {
   sku: '',
   name: '',
@@ -163,17 +190,20 @@ function formatPrice(value: number) {
 export default function ProductsManagement({
   userRole = 'staff',
   go,
+  fromScrap = false,
 }: {
   userRole?: string;
+  fromScrap?: boolean;
   go: (section: string, id: string) => void;
 }) {
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [standardSizes, setStandardSizes] = useState<StandardSize[]>([]);
+  const [sizesLoading, setSizesLoading] = useState(false);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
-  const [includeInactive, setIncludeInactive] = useState(false);
+  const [includeInactive, setIncludeInactive] = useState(fromScrap);
 
   const [showForm, setShowForm] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
@@ -250,11 +280,13 @@ export default function ProductsManagement({
 
         if (!cancelled) {
           setStandardSizes(result.sizes || []);
+          setSizesLoading(false);
           setStandardSizeError('');
         }
       } catch (err) {
         if (!cancelled) {
           setStandardSizes([]);
+          setSizesLoading(false);
           setStandardSizeError(
             err instanceof Error ? err.message : 'Failed to load standard sizes',
           );
@@ -317,9 +349,13 @@ export default function ProductsManagement({
       .find((category) => category.id === form.category_id)
       ?.subcategories?.find((subcategory) => subcategory.id === form.subcategory_id)?.name || '';
 
-  const showLengthField = /\b(bars?|pipes?|tubes?|rods?)\b/i.test(selectedSubcategoryName);
+  const suggestedTracking = trackingDefaults(selectedSubcategoryName);
+  const showLengthField =
+    /\b(bars?|pipes?|tubes?|rods?|channels?|beams?|sheets?)\b/i.test(selectedSubcategoryName) ||
+    Boolean(form.length);
 
-  // Filter materials by selected category
+  const availableUnits = stockUnitsFor(selectedSubcategoryName);
+  const savedUnit = editingProduct && !availableUnits.includes(form.unit);
 
   const [stock, setStock] = useState('all');
   const [tracking, setTracking] = useState('all');
@@ -378,6 +414,7 @@ export default function ProductsManagement({
     ([a], [b]) => priority(a) - priority(b) || a.localeCompare(b),
   );
   function openAddForm() {
+    setSizesLoading(false);
     setEditingProduct(null);
     setForm({
       ...emptyForm,
@@ -391,6 +428,7 @@ export default function ProductsManagement({
   }
 
   function openEditForm(product: Product) {
+    setSizesLoading(Boolean(product.subcategory_id));
     setEditingProduct(product);
 
     setForm({
@@ -437,11 +475,13 @@ export default function ProductsManagement({
   }
 
   function handleCategoryChange(categoryId: string) {
+    setSizesLoading(false);
     setStandardSizes([]);
     setStandardSizeError('');
 
     setForm((previous) => ({
       ...previous,
+      ...newMaterialDefaults(''),
       category_id: categoryId,
       subcategory_id: '',
       standard_material_size_id: '',
@@ -455,12 +495,25 @@ export default function ProductsManagement({
     }));
   }
 
+  function newMaterialDefaults(name: string) {
+    if (editingProduct) return {};
+    return {
+      ...trackingDefaults(name),
+      purchase_unit: '',
+      units_per_purchase: '1',
+      purchase_price: '',
+    };
+  }
+
   function handleSubcategoryChange(subcategoryId: string) {
+    const sub = availableSubcategories.find((item) => item.id === subcategoryId);
+    setSizesLoading(Boolean(subcategoryId));
     setStandardSizes([]);
     setStandardSizeError('');
 
     setForm((previous) => ({
       ...previous,
+      ...newMaterialDefaults(sub?.name ?? ''),
       subcategory_id: subcategoryId,
       standard_material_size_id: '',
       thickness_mm: '',
@@ -478,23 +531,11 @@ export default function ProductsManagement({
     const selectedSize = standardSizes.find((size) => size.id === sizeId);
 
     // Custom / Manual Size selected
-    if (!selectedSize) {
-      setForm((previous) => ({
-        ...previous,
-        sku: '',
-        name: '',
-        standard_material_size_id: '',
-        thickness_mm: '',
-        width: '',
-        height: '',
-        diameter: '',
-        length: '',
-        length_unit: 'Feet',
-        dimension_unit: 'inch',
-      }));
-
+    if (!sizeId) {
+      updateField('standard_material_size_id', '');
       return;
     }
+    if (!selectedSize) return;
 
     const selectedSubcategory = availableSubcategories.find(
       (subcategory) => subcategory.id === selectedSize.subcategory_id,
@@ -738,6 +779,9 @@ export default function ProductsManagement({
     };
   }
 
+  const missingSize =
+    Boolean(form.standard_material_size_id) &&
+    !standardSizes.some((size) => size.id === form.standard_material_size_id);
   const button =
     'inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-(--brand-line) bg-white px-3 text-sm font-medium text-(--brand-brown-dark) hover:bg-(--brand-sand) disabled:opacity-50';
   const filters =
@@ -765,6 +809,14 @@ export default function ProductsManagement({
           </button>
         )}
       </header>
+      {fromScrap && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-(--brand-line) bg-white p-4 text-sm">
+          <p>To reactivate a material, open Details and select Activate.</p>
+          <button className={button} onClick={() => go('scrap', '')}>
+            Back to Scrap Management
+          </button>
+        </div>
+      )}
       {success && (
         <p role="status" className="rounded-lg bg-green-50 p-3 text-sm text-green-800">
           {success}
@@ -1085,8 +1137,11 @@ export default function ProductsManagement({
                   </div>
 
                   <div>
-                    <label className={labelClass}>Tracking Method *</label>
+                    <label htmlFor="tracking-method" className={labelClass}>
+                      Tracking Method *
+                    </label>
                     <select
+                      id="tracking-method"
                       className={inputClass}
                       value={form.tracking_method}
                       onChange={(event) =>
@@ -1097,28 +1152,29 @@ export default function ProductsManagement({
                       <option value="BULK">Bulk Quantity Tracking</option>
                     </select>
                     <p className="mt-1.5 text-xs text-gray-500">
-                      Individual: track each bar, pipe or reusable offcut separately. Bulk: track
-                      total quantity.
+                      {form.tracking_method === 'INDIVIDUAL'
+                        ? 'Track each piece and its reusable offcuts separately.'
+                        : 'Track the total quantity without a separate record for each piece.'}
                     </p>
                   </div>
 
                   <div>
-                    <label className={labelClass}>Stock Unit *</label>
+                    <label htmlFor="stock-unit" className={labelClass}>
+                      Stock Unit *
+                    </label>
                     <select
+                      id="stock-unit"
                       className={inputClass}
                       value={form.unit}
                       disabled={Number(editingProduct?.current_stock ?? 0) !== 0}
                       onChange={(event) => updateField('unit', event.target.value)}
                     >
-                      {stockUnits.map((unit) => (
+                      {savedUnit && <option value={form.unit}>{form.unit} (current)</option>}
+                      {availableUnits.map((unit) => (
                         <option key={unit} value={unit}>
                           {unit}
                         </option>
                       ))}
-
-                      {!stockUnits.includes(form.unit) && (
-                        <option value={form.unit}>{form.unit}</option>
-                      )}
                     </select>
                     <p className="mt-1.5 text-xs text-gray-500">
                       {Number(editingProduct?.current_stock ?? 0) !== 0
@@ -1127,6 +1183,35 @@ export default function ProductsManagement({
                     </p>
                   </div>
 
+                  {!editingProduct && selectedSubcategoryName && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-(--brand-sand) px-3 py-2 text-sm sm:col-span-2">
+                      <span>
+                        Suggested for {selectedSubcategoryName} ·{' '}
+                        <strong>
+                          {suggestedTracking.tracking_method === 'INDIVIDUAL'
+                            ? 'Individual'
+                            : 'Bulk'}
+                          {' / '}
+                          {suggestedTracking.unit}
+                        </strong>
+                      </span>
+                      {(form.tracking_method !== suggestedTracking.tracking_method ||
+                        form.unit !== suggestedTracking.unit) && (
+                        <button
+                          type="button"
+                          className="font-semibold text-(--brand-brown-dark) underline"
+                          onClick={() =>
+                            setForm((previous) => ({
+                              ...previous,
+                              ...newMaterialDefaults(selectedSubcategoryName),
+                            }))
+                          }
+                        >
+                          Use suggestion
+                        </button>
+                      )}
+                    </div>
+                  )}
                   {packOptions.length > 0 && (
                     <div className="sm:col-span-2 grid gap-3 rounded-lg border border-(--brand-line) p-4 sm:grid-cols-3">
                       <label className={labelClass}>
@@ -1196,18 +1281,27 @@ export default function ProductsManagement({
                 <h3 className="mb-3 font-semibold text-gray-900">Standard Material Size</h3>
 
                 <div>
-                  <label className={labelClass}>Select Standard Size</label>
+                  <label htmlFor="material-size" className={labelClass}>
+                    Select Standard Size
+                  </label>
 
                   <select
                     className={inputClass}
+                    id="material-size"
                     value={form.standard_material_size_id}
                     onChange={(event) => handleStandardSizeChange(event.target.value)}
-                    disabled={!form.subcategory_id}
+                    disabled={sizesLoading || (!form.subcategory_id && !missingSize)}
                   >
                     <option value="">
                       {form.subcategory_id ? 'Custom / Manual Size' : 'Select a subcategory first'}
                     </option>
 
+                    {missingSize && (
+                      <option disabled value={form.standard_material_size_id}>
+                        {editingProduct?.standard_size_name || 'Saved size'} —{' '}
+                        {sizesLoading ? 'Loading…' : 'Unavailable'}
+                      </option>
+                    )}
                     {standardSizes.map((size) => (
                       <option key={size.id} value={size.id}>
                         {size.size_name}
@@ -1221,14 +1315,27 @@ export default function ProductsManagement({
                     <p className="mt-2 text-xs text-red-600">{standardSizeError}</p>
                   )}
 
-                  {!standardSizeError && form.subcategory_id && standardSizes.length === 0 && (
-                    <p className="mt-2 text-xs text-gray-500">
-                      No active standard sizes are available for this subcategory. You can enter
-                      dimensions manually below.
+                  {missingSize && !sizesLoading && !standardSizeError && (
+                    <p
+                      role="status"
+                      className="mt-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900"
+                    >
+                      The saved size is inactive or unavailable. Select an active size or choose
+                      Custom / Manual Size to keep the current name, code and measurements.
                     </p>
                   )}
+                  {!missingSize &&
+                    !sizesLoading &&
+                    !standardSizeError &&
+                    form.subcategory_id &&
+                    standardSizes.length === 0 && (
+                      <p className="mt-2 text-xs text-gray-500">
+                        No active standard sizes are available for this subcategory. You can enter
+                        dimensions manually below.
+                      </p>
+                    )}
 
-                  {form.standard_material_size_id && (
+                  {form.standard_material_size_id && !missingSize && (
                     <p className="mt-2 text-xs text-green-700">
                       Standard size selected. Material name, code and dimensions are automatically
                       filled. You can still edit the material name and code.

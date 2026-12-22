@@ -373,7 +373,7 @@ export default function ToolManagement({ section, admin, navigate }: Props) {
                 : checkedOut(tool)
                   ? ['LOST']
                   : toolStates.filter(
-                      (s) => s !== 'ISSUED' && s !== 'AT_WORKSITE' && s !== tool.status,
+                      (s) => (admin || s !== 'RETIRED') && s !== 'ISSUED' && s !== 'AT_WORKSITE' && s !== tool.status,
                     ),
           )}
         </select>
@@ -382,7 +382,7 @@ export default function ToolManagement({ section, admin, navigate }: Props) {
         <>
           <label>
             {l('Received by (optional)', 'ලබාගත් අය (අත්‍යවශ්‍ය නැත)')}
-            <input className={field} name="holder" maxLength={120} />
+            <input className={field} name="holder" placeholder="@username" maxLength={120} />
           </label>
           <label>
             {l('Expected return', 'ආපසු දීමට නියමිත දිනය')}

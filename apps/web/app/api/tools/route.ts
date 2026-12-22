@@ -125,7 +125,7 @@ export async function POST(request: NextRequest) {
   const raw = await request.json().catch(() => null)
   if (!raw || !['category', 'register', 'edit', 'issue', 'return', 'status'].includes(raw.action))
     return fail('Invalid action.')
-  if (raw.action === 'category' && user.role !== 'admin') return fail('Admin access required.', 403)
+  if ((raw.status === 'RETIRED' || raw.action === 'category') && user.role !== 'admin') return fail('Admin access required.', 403)
   const data: Record<string, string | number> = { action: raw.action }
   const fields: Record<string, number> = {
     name: raw.action === 'category' ? 80 : 120,

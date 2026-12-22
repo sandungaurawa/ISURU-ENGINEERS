@@ -39,7 +39,7 @@ export async function createSession(userId: string) {
   })
 }
 
-export async function getCurrentUser({ allowTemporaryPassword = false } = {}) {
+export async function getCurrentUser({ allowTemporaryPassword = false, allowStaff = false } = {}) {
   const cookieStore = await cookies()
   const token = cookieStore.get(COOKIE_NAME)?.value
 
@@ -60,6 +60,7 @@ export async function getCurrentUser({ allowTemporaryPassword = false } = {}) {
   if (!user || user.status !== 'approved') return null
   if (user.must_change_password && !allowTemporaryPassword) return null
 
+  if (!allowStaff && !['admin', 'manager'].includes(user.role)) return null
   return user
 }
 

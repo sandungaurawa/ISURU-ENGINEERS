@@ -1,13 +1,14 @@
 'use client'
 
+import UserGuide from './UserGuide'
 import SectionNavigation,{toolLinks} from './SectionNavigation'
 import { canAccessExpenses } from '@/lib/expenseAccess'
 import { canUseTools } from '@/lib/tools'
 
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import {
-  LayoutDashboard, Users, ShieldCheck, History, FileText, BriefcaseBusiness, Tags, Landmark,
-  Layers, PackagePlus, Boxes, Scissors, Wrench,
+  BookOpen, LayoutDashboard, Users, ShieldCheck, History, FileText, BriefcaseBusiness, Tags, Landmark,
+  Layers, PackagePlus, Boxes, Scissors, Wrench, Recycle,
   HardHat, Wallet, Receipt, Truck, ChartColumn, Settings,
   Languages, ChevronDown, Menu, Search, Pin, X, LogOut, Zap, Warehouse, CircleDollarSign,
 } from 'lucide-react'
@@ -47,6 +48,7 @@ const menuItems = [
       {id:'material-receipts',label:'Add Stock',icon:PackagePlus},
       {id:'use-materials',label:'Use Materials',icon:Scissors},
       {id:'categories',label:'Material Catalogue',icon:Layers},
+      {id:'scrap',label:'Scrap Management',icon:Recycle},
       {id:'material-history',label:'History & Reports',icon:History},
     ],
   },
@@ -86,6 +88,7 @@ const menuItems = [
 
 
 const home = { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard }
+const guide = { id: 'user-guide', label: 'User Guide', icon: BookOpen }
 const defaults = ['jobs', 'inventory', 'quotations', 'invoices']
 type Preferences = { pins: string[], visits: string[] }
 
@@ -127,15 +130,27 @@ export default function DashboardLayout({
       nav.scrollTop += saved.button.getBoundingClientRect().top - saved.top
     }
   }, [sidebarOpen, activeSection, prefs])
-  const groups = menuItems.filter(group=>group.title !== 'Tool Management' || canUseTools(user.role)).map(group => ({
+  const admin = user.role === 'admin'
+  const office = admin || user.role === 'manager'
+  const requests = {id:'requests',label:'Workshop requests',icon:FileText}
+  const staffPages = [
+    {id:'work',label:'Active jobs',icon:BriefcaseBusiness},
+    {id:'stock',label:'My Stock',icon:Boxes},
+    {id:'catalogue',label:'Material Catalogue',icon:Layers},
+    {id:'equipment',label:'Tools',icon:Wrench},
+    {id:'records',label:'My records',icon:Wallet},
+    {id:'settings',label:'Settings',icon:Settings},
+  ]
+  const groups = office ? menuItems.filter(group=>group.title !== 'Tool Management' || canUseTools(user.role)).map(group => ({
     ...group,
     items: group.items.filter(item => {
       if (item.id === 'expenses') return canAccessExpenses(user.role)
-      if (item.id === 'bank-accounts' || item.id === 'labour') return ['admin', 'manager'].includes(user.role)
+      if (['bank-accounts', 'labour', 'scrap'].includes(item.id)) return ['admin', 'manager'].includes(user.role)
       return !['users', 'audit-log'].includes(item.id) || user.role === 'admin'
     }),
   }))
-  const pages = groups.flatMap(group => group.items)
+    : [{title:'Workshop',icon:HardHat,items:staffPages}]
+  const pages = [...(admin?[guide]:[]),requests,...groups.flatMap(group => group.items)]
   const navSection=materialSections[activeSection]??activeSection
   const current = groups.find(group => group.items.some(item => item.id === navSection))
   const navigation = current?.title === 'Materials & inventory' ? 'materials'
@@ -276,6 +291,8 @@ export default function DashboardLayout({
           ) : (
             <>
               {row(home)}
+              {admin && row(guide)}
+              {row(requests)}
               <div className="my-3 rounded-2xl border border-white/5 bg-[#332d2b] p-1">
                 <h3 className="flex items-center gap-2 px-3 py-2 text-[11px] font-bold tracking-wider text-[#f6f1ea]">
                   <Zap size={14} fill="currentColor" />{t('QUICK ACCESS')}
@@ -397,7 +414,7 @@ export default function DashboardLayout({
             {navigation && current && (
               <SectionNavigation key={navigation} kind={navigation} items={current.items} activeSection={navSection} onSelect={id=>go(id,current.title)} />
             )}
-            {children}
+            {admin && activeSection === guide.id ? <UserGuide pages={[home,...pages]} go={go} /> : children}
           </div>
         </main>
       </div>

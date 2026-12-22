@@ -190,6 +190,7 @@ export default function LabourManagement({ userRole }: { userRole: string }) {
   const [attendanceFormOpen, setAttendanceFormOpen] = useState(false)
   const [advanceFormOpen, setAdvanceFormOpen] = useState(false)
   const [editingWorker, setEditingWorker] = useState<Worker | null>(null)
+  const [jobsUnavailable,setJobsUnavailable]=useState(false)
   const [editingAttendance, setEditingAttendance] = useState<Attendance | null>(null)
   const [paymentLine, setPaymentLine] = useState<PayrollLine | null>(null)
   const [workerForm, setWorkerForm] = useState<WorkerForm>(blankWorker)
@@ -206,20 +207,20 @@ export default function LabourManagement({ userRole }: { userRole: string }) {
     try {
       const [labourResponse, jobsResponse] = await Promise.all([
         fetch('/api/labour'),
-        fetch('/api/jobs?page=1'),
+        fetch('/api/jobs?page=1',{signal:AbortSignal.timeout(5000)}).catch(()=>null),
       ])
       const [labourData, jobsData] = await Promise.all([
         labourResponse.json(),
-        jobsResponse.json(),
+        jobsResponse?.ok ? jobsResponse.json().catch(()=>null) : null,
       ])
       if (!labourResponse.ok) throw new Error(labourData.error || 'Unable to load labour records.')
-      if (!jobsResponse.ok) throw new Error(jobsData.error || 'Unable to load workshop jobs.')
+      setJobsUnavailable(!jobsData?.jobs)
       setWorkers(labourData.workers ?? [])
       setAttendance(labourData.attendance ?? [])
       setAdvances(labourData.advances ?? [])
       setPayrolls(labourData.payrolls ?? [])
       setAllocations(labourData.advance_allocations ?? [])
-      setJobs(jobsData.jobs ?? [])
+      setJobs(jobsData?.jobs ?? [])
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : 'Unable to load labour records.')
     } finally {
@@ -293,8 +294,13 @@ export default function LabourManagement({ userRole }: { userRole: string }) {
     if (saved) setWorkerFormOpen(false)
   }
 
+  const si = language === 'si'
+  const existingDay = !editingAttendance && attendance.find(row => row.worker_id === attendanceForm.worker_id && row.work_date === attendanceForm.work_date)
+  const dayWorker = workers.find(worker => worker.id === attendanceForm.worker_id)
+  const dayRate = editingAttendance?.daily_rate ?? dayWorker?.daily_rate
   async function saveAttendance(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (existingDay) return
     const saved = await submitAction({
       action: 'record_attendance',
       ...attendanceForm,
@@ -480,7 +486,7 @@ export default function LabourManagement({ userRole }: { userRole: string }) {
                   <RegisterRow key={entry.id} notes={entry.notes} columns={canManage ? 7 : 6}>
                     <td className="px-5 py-4 text-gray-600">{new Intl.DateTimeFormat(language === 'si' ? 'si-LK' : 'en-LK').format(new Date(`${entry.work_date}T00:00:00`))}</td>
                     <td data-label={t('Worker')} className="px-5 py-4"><p className="font-medium text-gray-900">{entry.workshop_workers?.full_name ?? '—'}</p><p className="text-xs text-gray-500">{entry.workshop_workers?.worker_code}</p></td>
-                    <td data-label={t('Workshop job')} className="px-5 py-4 text-gray-600">{entry.jobs ? `${entry.jobs.job_code} — ${entry.jobs.title}` : '—'}</td>
+                    <td data-label={t('Workshop job')} className="px-5 py-4 text-gray-600">{entry.jobs ? `${entry.jobs.job_code} — ${entry.jobs.title}` : (si ? 'සාමාන්‍ය වැඩ' : 'General / mixed work')}</td>
                     <td data-label={t('Paid days')} className="px-5 py-4">{Number(entry.paid_days).toFixed(1)}</td>
                     <td data-label={t('Daily wage (LKR)')} className="px-5 py-4">{formatLkr(Number(entry.daily_rate))}</td>
                     <td data-label={t('Earned (LKR)')} className="px-5 py-4 font-medium">{formatLkr(Number(entry.paid_days) * Number(entry.daily_rate))}</td>
@@ -527,7 +533,7 @@ export default function LabourManagement({ userRole }: { userRole: string }) {
                   return <tr key={line.id}>
                     <td className="px-5 py-4"><p className="font-medium text-gray-900">{line.workshop_workers?.full_name ?? '—'}</p><p className="text-xs text-gray-500">{line.workshop_workers?.worker_code}</p>{line.payroll_payments.length > 0 && <details className="mt-1 text-xs text-gray-500"><summary className="cursor-pointer">{t('Payment history')} ({line.payroll_payments.length})</summary><ul className="mt-1">{line.payroll_payments.map((entry) => <li key={entry.id}>{entry.payment_date} · {t(entry.payment_method)}{entry.bank && ` - ${entry.bank.bank_name} ****${entry.bank.last_four}`} · {formatLkr(Number(entry.amount))}</li>)}</ul></details>}</td>
                     <td data-label={t('Paid days')} className="px-5 py-4">{Number(line.paid_days).toFixed(1)}</td><td data-label={t('Gross (LKR)')} className="px-5 py-4">{formatLkr(Number(line.gross_amount))}</td><td data-label={t('Advance deduction')} className="px-5 py-4">{formatLkr(Number(line.advance_amount))}</td><td data-label={t('Net payable')} className="px-5 py-4 font-medium">{formatLkr(Number(line.net_amount))}</td><td data-label={t('Paid')} className="px-5 py-4">{formatLkr(Number(line.paid_amount))}</td><td data-label={t('Status')} className="px-5 py-4">{t(line.payment_status)}</td>
-                    <td data-actions className="px-5 py-4 text-right">{canManage && due > 0 && <button type="button" onClick={() => {
+                    <td data-actions className="px-5 py-4 text-right">{userRole === 'admin' && due > 0 && <button type="button" onClick={() => {
                       setPaymentForm({ ...blankPayment, amount: due.toFixed(2), payment_date: today() })
                       setPaymentLine(line)
                     }} className="text-xs font-medium text-(--brand-brown) hover:underline">{t('Record payment')}</button>}</td>
@@ -546,7 +552,7 @@ export default function LabourManagement({ userRole }: { userRole: string }) {
             <label className="block"><span className={labelClass}>{t('Worker name *')}</span><input required minLength={2} maxLength={150} value={workerForm.full_name} onChange={(event) => setWorkerForm({ ...workerForm, full_name: event.target.value })} className={inputClass} /></label>
             <div className="grid gap-4 sm:grid-cols-2">
               <label><span className={labelClass}>{t('Phone')}</span><input maxLength={30} value={workerForm.phone} onChange={(event) => setWorkerForm({ ...workerForm, phone: event.target.value })} className={inputClass} /></label>
-              <label><span className={labelClass}>{t('Daily wage (LKR) *')}</span><input required type="number" min="0.01" step="0.01" value={workerForm.daily_rate} onChange={(event) => setWorkerForm({ ...workerForm, daily_rate: event.target.value })} className={inputClass} /></label>
+              <label><span className={labelClass}>{t('Daily wage (LKR) *')}</span><input required type="number" min="0.01" step="0.01" readOnly={!!editingWorker && userRole !== 'admin'} value={workerForm.daily_rate} onChange={(event) => setWorkerForm({ ...workerForm, daily_rate: event.target.value })} className={inputClass} /></label>
             </div>
             <label className="block"><span className={labelClass}>{t('Notes')}</span><textarea rows={2} maxLength={2000} value={workerForm.notes} onChange={(event) => setWorkerForm({ ...workerForm, notes: event.target.value })} className={inputClass} /></label>
             {editingWorker && <label className="flex items-center gap-2 text-sm text-gray-700"><input type="checkbox" checked={workerForm.is_active} onChange={(event) => setWorkerForm({ ...workerForm, is_active: event.target.checked })} />{t('Worker is active')}</label>}
@@ -562,14 +568,29 @@ export default function LabourManagement({ userRole }: { userRole: string }) {
         }}>
           {error && <p role="alert" className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{t(error)}</p>}
           <form onSubmit={saveAttendance} className="space-y-4">
-            <label className="block"><span className={labelClass}>{t('Worker *')}</span><select required value={attendanceForm.worker_id} onChange={(event) => setAttendanceForm({ ...attendanceForm, worker_id: event.target.value })} className={inputClass}><option value="">{t('Select worker')}</option>{workers.filter((worker) => worker.is_active || worker.id === editingAttendance?.worker_id).map((worker) => <option key={worker.id} value={worker.id}>{worker.worker_code} — {worker.full_name}</option>)}</select></label>
+            <label className="block"><span className={labelClass}>{t('Worker *')}</span><select required disabled={!!editingAttendance} value={attendanceForm.worker_id} onChange={(event) => setAttendanceForm({ ...attendanceForm, worker_id: event.target.value })} className={inputClass}><option value="">{t('Select worker')}</option>{workers.filter((worker) => worker.is_active || worker.id === editingAttendance?.worker_id).map((worker) => <option key={worker.id} value={worker.id}>{worker.worker_code} — {worker.full_name}</option>)}</select></label>
             <div className="grid gap-4 sm:grid-cols-2">
-              <label><span className={labelClass}>{t('Work date *')}</span><input required type="date" max={today()} value={attendanceForm.work_date} onChange={(event) => setAttendanceForm({ ...attendanceForm, work_date: event.target.value })} className={inputClass} /></label>
+              <label><span className={labelClass}>{t('Work date *')}</span><input required disabled={!!editingAttendance} type="date" max={today()} value={attendanceForm.work_date} onChange={(event) => setAttendanceForm({ ...attendanceForm, work_date: event.target.value })} className={inputClass} /></label>
               <label><span className={labelClass}>{t('Paid days *')}</span><select value={attendanceForm.paid_days} onChange={(event) => setAttendanceForm({ ...attendanceForm, paid_days: event.target.value as AttendanceForm['paid_days'] })} className={inputClass}><option value="1">{t('Full day')}</option><option value="0.5">{t('Half day')}</option></select></label>
             </div>
-            <label className="block"><span className={labelClass}>{t('Workshop job')}</span><select value={attendanceForm.job_id} onChange={(event) => setAttendanceForm({ ...attendanceForm, job_id: event.target.value })} className={inputClass}><option value="">{t('No job')}</option>{jobs.filter((job) => job.status !== 'CANCELLED').map((job) => <option key={job.id} value={job.id}>{job.job_code} — {job.title}</option>)}</select></label>
-            <label className="block"><span className={labelClass}>{t('Notes')}</span><textarea rows={2} maxLength={1000} value={attendanceForm.notes} onChange={(event) => setAttendanceForm({ ...attendanceForm, notes: event.target.value })} className={inputClass} /></label>
-            <FormActions saving={saving} onCancel={() => setAttendanceFormOpen(false)} submitLabel="Save attendance" />
+            {existingDay ? <div role="alert" className="rounded-lg bg-amber-50 p-3 text-sm">
+              {si ? 'මේ දිනයට පැමිණීම සටහන් කර ඇත.' : 'Attendance already recorded for this date.'}
+              <button type="button" className="ml-2 font-semibold underline" onClick={()=>openAttendanceForm(existingDay)}>{t('Edit')}</button>
+            </div> : <>
+            <div className="rounded-lg bg-(--brand-soft) p-3 text-sm">
+              {dayRate != null && <strong className="mb-1 block">{t('Earned (LKR)')} · {formatLkr(Number(dayRate)*Number(attendanceForm.paid_days))}</strong>}
+              {si ? 'එකම දවසේ වැඩ කිහිපයක් කළත් පැමිණීම එක් වරක් සටහන් කරන්න. හදිසි වැඩ සටහන්වල ලියන්න.' : 'Record attendance once per day. List multiple jobs or walk-in repairs in Notes.'}
+            </div>
+            <label className="block"><span className={labelClass}>{si?'වැටුප එක් වැඩකට වෙන් කරන්න (අවශ්‍ය නම්)':'Charge this wage to one job (optional)'}</span>
+            <select value={attendanceForm.job_id} onChange={event=>setAttendanceForm({...attendanceForm,job_id:event.target.value})} className={inputClass}>
+              <option value="">{si?'සාමාන්‍ය වැඩ / වැඩ කිහිපයක්':'General / mixed work'}</option>
+              {editingAttendance?.job_id && !jobs.some(j=>j.id===editingAttendance.job_id && j.status!=='CANCELLED') && <option value={editingAttendance.job_id}>{editingAttendance.jobs?.job_code ?? editingAttendance.job_id}</option>}
+              {jobs.filter(job=>job.status!=='CANCELLED').map(job=><option key={job.id} value={job.id}>{job.job_code} — {job.title}</option>)}
+            </select></label>
+            {jobsUnavailable && <p className="text-sm text-amber-800">{si?'වැඩ ලැයිස්තුව ලබාගත නොහැක. පැමිණීම සටහන් කළ හැක.':'Job list unavailable. You can still record attendance.'}</p>}
+            {!attendanceForm.job_id && <p className="text-xs text-gray-600">{si?'වැටුප පඩි ලේඛනයට ඇතුළත් වේ. තනි වැඩක වියදමට එකතු නොවේ.':'Included in payroll. No individual job will be charged.'}</p>}
+            <label className="block"><span className={labelClass}>{t('Notes')}</span><textarea rows={2} placeholder={si?"උදේ ගේට්ටුව, සවස රාක්කය සහ හදිසි පෑස්සුමක්":"Morning gate, afternoon rack and a walk-in weld"} maxLength={1000} value={attendanceForm.notes} onChange={(event) => setAttendanceForm({ ...attendanceForm, notes: event.target.value })} className={inputClass} /></label>
+            <FormActions saving={saving} onCancel={() => setAttendanceFormOpen(false)} submitLabel="Save attendance" /></>}
           </form>
         </Modal>
       )}

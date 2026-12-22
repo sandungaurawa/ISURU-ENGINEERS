@@ -416,7 +416,7 @@ export default function AdminUserDirectory({ currentId }: { currentId: string })
                                         }
                                         className="mt-1.5 block min-h-11 w-full rounded-lg border border-(--brand-line) bg-white px-3 text-sm font-medium text-stone-900 focus-visible:outline-(--brand-brown) disabled:opacity-50"
                                       >
-                                        {roles.map((role) => (
+                                        {roles.filter(r => r !== 'cashier' || user.role === 'cashier').map((role) => (
                                           <option key={role} value={role}>
                                             {role.charAt(0).toUpperCase() + role.slice(1)}
                                           </option>

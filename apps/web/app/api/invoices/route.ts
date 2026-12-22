@@ -1,3 +1,5 @@
+import {readWithBusiness} from '@/lib/businessCustomers'
+import { isBarUnit } from '@/lib/barBilling'
 import { validPayment, recordPayment, withBank } from '@/lib/payments'
 import { connection, NextRequest, NextResponse } from 'next/server'
 import { getCurrentUser } from '@/lib/auth/session'
@@ -83,13 +85,13 @@ export async function GET() {
   try {
     const { user, response } = await getAuthorizedUser()
     if (response || !user) return response
-    const { data, error } = await withBank(fields => supabaseAdmin
+    const { data, error } = await readWithBusiness(extended=>withBank(fields => supabaseAdmin
       .from('invoices')
       .select(
-        `id, invoice_number, job_id, customer_id, invoice_date, due_date, status, subtotal, discount_amount, total_amount, paid_amount, currency, notes, created_at, jobs(job_code, title, customers(name, phone, email, address)), invoice_items(id, description, quantity, unit, unit_price, line_total), invoice_payments(id, amount, payment_date, payment_method, ${fields} reference_number, notes, created_at), invoice_events(id, event_type, details, created_at)`
+        `id, invoice_number, job_id, customer_id, invoice_date, due_date, status, subtotal, discount_amount, total_amount, paid_amount, currency, notes, created_at, jobs(job_code, title, customers(name, phone, email, address${extended?',business_name,billing_address':''})), invoice_items(id, description, quantity, unit, unit_price, line_total), invoice_payments(id, amount, payment_date, payment_method, ${fields} reference_number, notes, created_at), invoice_events(id, event_type, details, created_at)`
       )
       .order('invoice_date', { ascending: false })
-      .limit(500))
+      .limit(500)))
     if (error) {
       console.error('Invoices GET database error:', error)
       return NextResponse.json(
@@ -125,6 +127,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Invalid invoice details.' }, { status: 400 })
     }
 
+    if (body.action === 'void' && user.role !== 'admin') return NextResponse.json({error:'Admin approval required.'},{status:403})
     if (body.action === 'issue' || body.action === 'void') {
       if (typeof body.id !== 'string' || !uuidPattern.test(body.id)) {
         return NextResponse.json({ error: 'A valid invoice ID is required.' }, { status: 400 })
@@ -205,6 +208,9 @@ export async function POST(request: NextRequest) {
       const description = typeof rawItem.description === 'string' ? rawItem.description.trim() : ''
       const unit = typeof rawItem.unit === 'string' ? rawItem.unit.trim() : 'unit'
       const quantity = rawItem.quantity
+      if (isBarUnit(unit) && !Number.isInteger(quantity)) {
+        return NextResponse.json({error:'Enter whole bars at the full bar price. Offcuts stay in workshop stock.'},{status:400})
+      }
       const unitPrice = rawItem.unit_price
       if (
         description.length < 1 || description.length > 250 ||

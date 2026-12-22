@@ -1,11 +1,15 @@
 'use client'
 
+import RegisterHeader from './RegisterHeader'
+import { Building2, UserRound, Phone, Mail, Pencil, Power } from 'lucide-react'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { businessFields, type BusinessField } from '@/lib/businessCustomers'
+import { customerPrefix, nextCustomerCode } from '@/lib/customerCode'
 import { useLanguage } from '../i18n/language'
 
 type CustomerType = 'individual' | 'business'
 
-type Customer = {
+type Customer = Partial<Record<BusinessField, string | null>> & {
   id: string
   customer_code: string | null
   name: string
@@ -18,7 +22,7 @@ type Customer = {
   created_at: string
 }
 
-type CustomerForm = {
+type CustomerForm = Record<BusinessField, string> & {
   customer_code: string
   name: string
   phone: string
@@ -30,6 +34,11 @@ type CustomerForm = {
 
 const emptyForm: CustomerForm = {
   customer_code: '',
+  business_name: '',
+  contact_person: '',
+  contact_phone: '',
+  business_registration_number: '',
+  billing_address: '',
   name: '',
   phone: '',
   email: '',
@@ -43,12 +52,9 @@ const inputClass =
 
 const labelClass = 'mb-1.5 block text-sm font-medium text-gray-700'
 
-export default function CustomersManagement({
-  userRole,
-}: {
-  userRole: string
-}) {
-  const { t } = useLanguage()
+export default function CustomersManagement({ userRole }: { userRole: string }) {
+  const { t, language } = useLanguage()
+  const si = language === 'si'
   const canManage = ['admin', 'manager'].includes(userRole.toLowerCase())
   const [customers, setCustomers] = useState<Customer[]>([])
   const [search, setSearch] = useState('')
@@ -59,6 +65,10 @@ export default function CustomersManagement({
   const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null)
   const [form, setForm] = useState<CustomerForm>(emptyForm)
   const [error, setError] = useState('')
+  const [autoCode, setAutoCode] = useState(true)
+  const displayCode = autoCode
+    ? nextCustomerCode(customerPrefix(form.customer_type, form.name, form.business_name), customers)
+    : form.customer_code
   const [success, setSuccess] = useState('')
 
   const loadCustomers = useCallback(async () => {
@@ -66,7 +76,7 @@ export default function CustomersManagement({
     setError('')
 
     try {
-      const params = new URLSearchParams()
+      const params = new URLSearchParams({ sort: 'newest' })
       if (search.trim()) params.set('search', search.trim())
       if (showInactive && canManage) {
         params.set('include_inactive', 'true')
@@ -81,11 +91,7 @@ export default function CustomersManagement({
 
       setCustomers(result.customers ?? [])
     } catch (loadError) {
-      setError(
-        loadError instanceof Error
-          ? loadError.message
-          : 'Unable to load customers.'
-      )
+      setError(loadError instanceof Error ? loadError.message : 'Unable to load customers.')
     } finally {
       setLoading(false)
     }
@@ -105,15 +111,22 @@ export default function CustomersManagement({
 
   function openAddModal() {
     setEditingCustomer(null)
+    setAutoCode(true)
     setForm(emptyForm)
     setError('')
     setModalOpen(true)
   }
 
   function openEditModal(customer: Customer) {
+    setAutoCode(!customer.customer_code)
     setEditingCustomer(customer)
     setForm({
       customer_code: customer.customer_code ?? '',
+      business_name: customer.business_name ?? '',
+      contact_person: customer.contact_person ?? '',
+      contact_phone: customer.contact_phone ?? '',
+      business_registration_number: customer.business_registration_number ?? '',
+      billing_address: customer.billing_address ?? '',
       name: customer.name,
       phone: customer.phone ?? '',
       email: customer.email ?? '',
@@ -128,7 +141,9 @@ export default function CustomersManagement({
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
 
-    if (form.name.trim().length < 2) {
+    const name =
+      form.name.trim() || (form.customer_type === 'business' ? form.business_name.trim() : '')
+    if (name.length < 2) {
       setError('Customer name must contain at least 2 characters.')
       return
     }
@@ -142,11 +157,13 @@ export default function CustomersManagement({
       const response = await fetch('/api/customers', {
         method: editing ? 'PATCH' : 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(
-          editing
-            ? { id: editingCustomer.id, ...form }
-            : form
-        ),
+        body: JSON.stringify({
+          ...(editing ? { id: editingCustomer.id } : {}),
+          ...form,
+          name,
+          customer_code: displayCode.trim(),
+          auto_code: autoCode,
+        }),
       })
       const result = await response.json()
 
@@ -158,15 +175,13 @@ export default function CustomersManagement({
       setEditingCustomer(null)
       setForm(emptyForm)
       setSuccess(
-        editing ? 'Customer updated successfully.' : 'Customer added successfully.'
+        (editing ? 'Customer updated successfully.' : 'Customer added successfully.') +
+          (result.customer?.customer_code ? ' · ' + result.customer.customer_code : ''),
       )
-      await loadCustomers()
+      if (!editing && search) setSearch('')
+      else await loadCustomers()
     } catch (submitError) {
-      setError(
-        submitError instanceof Error
-          ? submitError.message
-          : 'Unable to save customer.'
-      )
+      setError(submitError instanceof Error ? submitError.message : 'Unable to save customer.')
     } finally {
       setSaving(false)
     }
@@ -196,17 +211,11 @@ export default function CustomersManagement({
         throw new Error(result.error || 'Failed to update customer status.')
       }
 
-      setSuccess(
-        customer.is_active
-          ? 'Customer deactivated.'
-          : 'Customer activated.'
-      )
+      setSuccess(customer.is_active ? 'Customer deactivated.' : 'Customer activated.')
       await loadCustomers()
     } catch (toggleError) {
       setError(
-        toggleError instanceof Error
-          ? toggleError.message
-          : 'Unable to update customer status.'
+        toggleError instanceof Error ? toggleError.message : 'Unable to update customer status.',
       )
     }
   }
@@ -235,12 +244,18 @@ export default function CustomersManagement({
       </div>
 
       {error && !modalOpen && (
-        <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+        <div
+          role="alert"
+          className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+        >
           {error}
         </div>
       )}
       {success && (
-        <div role="status" className="rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">
+        <div
+          role="status"
+          className="rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700"
+        >
           {success}
         </div>
       )}
@@ -260,40 +275,21 @@ export default function CustomersManagement({
         </div>
       </div>
 
-      <div className="flex flex-col gap-3 rounded-xl border border-gray-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
-        <input
-          type="search"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder={t('Search name, code, phone or email...')}
-          aria-label={t('Search customers')}
-          className={`${inputClass} sm:max-w-md`}
-        />
-        {canManage && (
-          <label className="flex cursor-pointer items-center gap-2 text-sm text-gray-600">
-            <input
-              type="checkbox"
-              checked={showInactive}
-              onChange={(event) => setShowInactive(event.target.checked)}
-              className="h-4 w-4 rounded"
-            />
-            {t('Include inactive customers')}
-          </label>
-        )}
-      </div>
-
-      <section className="work-directory overflow-hidden rounded-xl border border-(--brand-line) bg-white shadow-sm">
-        <div className="border-b border-gray-200 px-5 py-4">
-          <h2 className="font-semibold text-gray-900">{t('Customer directory')}</h2>
-          <p className="mt-1 text-xs text-gray-500">
-            {customers.length} {t('customer(s) found')}
-          </p>
-        </div>
-
+      <section className="work-directory workshop-register overflow-hidden rounded-xl border border-(--brand-line) bg-white shadow-sm">
+        <RegisterHeader kind="customers" title={t('Customer directory')}
+          count={loading ? '…' : customers.length + ' ' + t('customer(s) found')}
+          search={search} onSearch={setSearch} label={t('Search customers')}
+          placeholder={t('Search name, code, phone or email...')}>
+          {canManage && (
+            <label className="flex cursor-pointer items-center gap-2 rounded-lg bg-stone-50 px-3 py-2.5 text-sm text-stone-700">
+              <input type="checkbox" checked={showInactive} onChange={e => setShowInactive(e.target.checked)}
+                className="size-4 accent-(--brand-brown)" />
+              {t('Include inactive customers')}
+            </label>
+          )}
+        </RegisterHeader>
         {loading ? (
-          <div className="p-10 text-center text-sm text-gray-500">
-            {t('Loading customers...')}
-          </div>
+          <div className="p-10 text-center text-sm text-gray-500">{t('Loading customers...')}</div>
         ) : customers.length === 0 ? (
           <div className="p-12 text-center">
             <p className="font-medium text-gray-800">{t('No customers found')}</p>
@@ -318,12 +314,60 @@ export default function CustomersManagement({
                 {customers.map((customer) => (
                   <tr key={customer.id} className="hover:bg-gray-50">
                     <td className="px-5 py-4">
-                      <p className="font-semibold text-gray-900">{customer.name}</p>
+                      <div className="flex items-center gap-3">
+                        <span className="rounded-full bg-(--brand-sand) p-2 text-(--brand-brown)">
+                          {customer.customer_type === 'business' ? <Building2 size={18} /> : <UserRound size={18} />}
+                        </span>
+                        <div>
+                          <p className="font-semibold text-gray-900">{customer.business_name || customer.name}</p>
+                          <p className="font-mono text-xs text-(--brand-brown)">{customer.customer_code || t('No customer code')}</p>
+                        </div>
+                      </div>
+                      {customer.business_name && customer.business_name !== customer.name && (
+                        <p>{customer.name}</p>
+                      )}
+                      {customer.customer_type === 'business' && (
+                        <div className="mt-1 space-y-1 text-xs text-stone-600">
+                          {customer.contact_person && <p>{customer.contact_person}</p>}
+                          {customer.contact_phone && <p>{customer.contact_phone}</p>}
+                          {customer.business_registration_number && (
+                            <p>Reg. {customer.business_registration_number}</p>
+                          )}
+                          {customer.billing_address && (
+                            <p className="whitespace-pre-line">
+                              Billing · {customer.billing_address}
+                            </p>
+                          )}
+                        </div>
+                      )}
                       <p className="mt-1 text-xs text-gray-500">
-                        {customer.customer_code || t('No customer code')}
+                        {customer.created_at && (
+                          <span className="block mt-1">
+                            {si ? 'ලියාපදිංචිය' : 'Registered'} ·{' '}
+                            {new Date(customer.created_at).toLocaleDateString('en-GB', {
+                              day: '2-digit',
+                              month: 'short',
+                              year: 'numeric',
+                              timeZone: 'Asia/Colombo',
+                            })}
+                          </span>
+                        )}
                       </p>
+                      {customer.notes?.trim() && (
+                        <details className="group mt-2 max-w-xs rounded-lg border border-(--brand-line) bg-stone-50 px-3 py-2 text-sm">
+                          <summary className="cursor-pointer font-medium text-(--brand-brown)">
+                            {si ? 'සටහන්' : 'Notes'}
+                            <span className="mt-1 block truncate text-xs font-normal text-stone-600 group-open:hidden">
+                              {customer.notes}
+                            </span>
+                          </summary>
+                          <p className="mt-2 whitespace-pre-wrap wrap-anywhere text-gray-800">
+                            {customer.notes}
+                          </p>
+                        </details>
+                      )}
                       {customer.address && (
-                        <p className="mt-1 max-w-xs truncate text-xs text-gray-500">
+                        <p className="mt-1 max-w-xs wrap-anywhere text-xs text-gray-500">
                           {customer.address}
                         </p>
                       )}
@@ -332,10 +376,10 @@ export default function CustomersManagement({
                       {t(customer.customer_type === 'individual' ? 'Individual' : 'Business')}
                     </td>
                     <td data-label={t('Phone')} className="px-5 py-4 text-gray-600">
-                      {customer.phone || '—'}
+                      {customer.phone ? <a className="register-link" href={'tel:' + customer.phone}><Phone size={14} />{customer.phone}</a> : '—'}
                     </td>
                     <td data-label={t('Email')} className="px-5 py-4 text-gray-600">
-                      {customer.email || '—'}
+                      {customer.email ? <a className="register-link" href={'mailto:' + customer.email}><Mail size={14} />{customer.email}</a> : '—'}
                     </td>
                     <td data-label={t('Status')} className="px-5 py-4">
                       <span
@@ -350,15 +394,15 @@ export default function CustomersManagement({
                     </td>
                     {canManage && (
                       <td data-actions="" className="px-5 py-4">
-                        <div className="flex justify-end gap-3">
+                        <div className="flex justify-end gap-2">
                           <button
                             type="button"
                             onClick={() => openEditModal(customer)}
-                            className="font-medium text-blue-600 hover:text-blue-800"
+                            className="text-(--brand-brown)"
                           >
-                            {t('Edit')}
+                            <Pencil size={14} />{t('Edit')}
                           </button>
-                          <button
+                          {userRole === 'admin' && <button
                             type="button"
                             onClick={() => void toggleActive(customer)}
                             className={`font-medium ${
@@ -367,8 +411,8 @@ export default function CustomersManagement({
                                 : 'text-green-600 hover:text-green-800'
                             }`}
                           >
-                            {t(customer.is_active ? 'Deactivate' : 'Activate')}
-                          </button>
+                            <Power size={14} />{t(customer.is_active ? 'Deactivate' : 'Activate')}
+                          </button>}
                         </div>
                       </td>
                     )}
@@ -404,18 +448,25 @@ export default function CustomersManagement({
 
             <form onSubmit={handleSubmit} className="space-y-5 p-6">
               {error && (
-                <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                <div
+                  role="alert"
+                  className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+                >
                   {error}
                 </div>
               )}
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <label htmlFor="customer-name" className={labelClass}>
-                    {t('Customer name *')}
+                    {form.customer_type === 'business'
+                      ? si
+                        ? 'පාරිභෝගික නම / කෙටි නම'
+                        : 'Customer name / short name'
+                      : t('Customer name *')}
                   </label>
                   <input
                     id="customer-name"
-                    required
+                    required={form.customer_type !== 'business' || !form.business_name.trim()}
                     minLength={2}
                     maxLength={150}
                     value={form.name}
@@ -430,13 +481,31 @@ export default function CustomersManagement({
                   <input
                     id="customer-code"
                     maxLength={50}
-                    value={form.customer_code}
-                    onChange={(event) =>
+                    value={displayCode}
+                    onChange={(event) => {
+                      setAutoCode(false)
                       updateField('customer_code', event.target.value)
-                    }
-                    placeholder={t('Optional unique code')}
+                    }}
+                    placeholder={si ? 'නම ඇතුළත් කරන්න' : 'Generated from name'}
                     className={inputClass}
                   />
+                  <div className="mt-1 text-xs text-stone-600">
+                    {autoCode ? (
+                      si ? (
+                        'අංකය සුරැකීමේදී තහවුරු වේ'
+                      ) : (
+                        'Preview · final number assigned on save'
+                      )
+                    ) : (
+                      <button
+                        type="button"
+                        className="font-semibold text-(--brand-brown) underline"
+                        onClick={() => setAutoCode(true)}
+                      >
+                        {si ? 'ස්වයංක්‍රීය කේතය යොදන්න' : 'Use automatic code'}
+                      </button>
+                    )}
+                  </div>
                 </div>
                 <div>
                   <label htmlFor="customer-type" className={labelClass}>
@@ -445,9 +514,7 @@ export default function CustomersManagement({
                   <select
                     id="customer-type"
                     value={form.customer_type}
-                    onChange={(event) =>
-                      updateField('customer_type', event.target.value)
-                    }
+                    onChange={(event) => updateField('customer_type', event.target.value)}
                     className={inputClass}
                   >
                     <option value="individual">{t('Individual')}</option>
@@ -492,6 +559,57 @@ export default function CustomersManagement({
                     className={inputClass}
                   />
                 </div>
+                {form.customer_type === 'business' ? (
+                  <section className="sm:col-span-2 rounded-xl border border-(--brand-line) bg-stone-50 p-4">
+                    <h3 className="font-semibold text-(--brand-brown)">
+                      {si ? 'ව්‍යාපාර තොරතුරු' : 'Business details'}
+                    </h3>
+                    <p className="mb-3 mt-1 text-xs text-stone-600">
+                      {si
+                        ? 'ආයතනයේ නම සහ බිල්පත් ලිපිනය මිල ගණන් හා ඉන්වොයිස් සඳහා යොදා ගනී. හිස් නම් සාමාන්‍ය නම සහ ලිපිනය යොදා ගනී.'
+                        : 'Enter a customer or business name. Quotes and invoices use the business name and billing address when provided.'}
+                    </p>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      {businessFields.map(([key, label, max, sinhala]) => {
+                        const props = {
+                          id: 'customer-' + key,
+                          maxLength: max,
+                          value: form[key],
+                          className: inputClass,
+                        }
+                        return (
+                          <label
+                            key={key}
+                            className={key === 'billing_address' ? 'sm:col-span-2' : ''}
+                          >
+                            <span className={labelClass}>{si ? sinhala : label}</span>
+                            {key === 'billing_address' ? (
+                              <textarea
+                                {...props}
+                                rows={2}
+                                onChange={(e) => updateField(key, e.target.value)}
+                              />
+                            ) : (
+                              <input
+                                {...props}
+                                type={key === 'contact_phone' ? 'tel' : 'text'}
+                                onChange={(e) => updateField(key, e.target.value)}
+                              />
+                            )}
+                          </label>
+                        )
+                      })}
+                    </div>
+                  </section>
+                ) : (
+                  editingCustomer?.customer_type === 'business' && (
+                    <p className="sm:col-span-2 text-sm text-amber-800">
+                      {si
+                        ? 'සුරැකීමේදී ව්‍යාපාරයට පමණක් අදාළ තොරතුරු ඉවත් වේ.'
+                        : 'Saving as Individual removes the business details.'}
+                    </p>
+                  )
+                )}
                 <div className="sm:col-span-2">
                   <label htmlFor="customer-notes" className={labelClass}>
                     Notes
@@ -520,11 +638,7 @@ export default function CustomersManagement({
                   disabled={saving}
                   className="rounded-lg bg-(--brand-brown) px-5 py-2.5 text-sm font-semibold text-white hover:bg-(--brand-brown-dark) disabled:opacity-50"
                 >
-                  {saving
-                    ? 'Saving...'
-                    : editingCustomer
-                      ? 'Save Changes'
-                      : 'Add Customer'}
+                  {saving ? 'Saving...' : editingCustomer ? 'Save Changes' : 'Add Customer'}
                 </button>
               </div>
             </form>

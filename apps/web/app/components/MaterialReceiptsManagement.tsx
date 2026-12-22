@@ -109,6 +109,8 @@ export default function MaterialReceiptsManagement({
   const [rack,setRack]=useState('')
   const [kind,setKind]=useState('purchase')
   const [supplierId, setSupplierId] = useState('')
+  const [shopName, setShopName] = useState('')
+  const oneTime = kind === 'purchase' && supplierId === 'one-time'
   const [referenceNumber, setReferenceNumber] = useState('')
   const [notes, setNotes] = useState('')
   const [lines, setLines] = useState<ReceiptLineForm[]>([{ ...emptyLine }])
@@ -215,6 +217,7 @@ export default function MaterialReceiptsManagement({
     setSuccess('')
 
     try {
+      if (oneTime && !shopName.trim()) throw Error('Enter the shop name.')
       const payloadLines = lines.map((line) => {
         const product = products.find((item) => item.id === line.product_id)
         if (!product) throw new Error('Choose a material for every receipt line.')
@@ -264,7 +267,8 @@ export default function MaterialReceiptsManagement({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           rack:rack.trim(),opening:kind!=='purchase',cut_piece:kind==='cut',
-          supplier_id: supplierId || null,
+          supplier_id: oneTime ? null : supplierId || null,
+          one_time_shop: oneTime ? shopName.trim() : undefined,
           reference_number: referenceNumber.trim() || null,
           notes: [kind==='purchase'?'':kind==='cut'?'[Opening stock · cut pieces]':'[Opening stock]',rack.trim()?'Location · '+rack.trim():'',notes.trim()].filter(Boolean).join(' · ')||null,
           lines: payloadLines,
@@ -279,6 +283,7 @@ export default function MaterialReceiptsManagement({
       setRack('')
       setKind('purchase')
       setSupplierId('')
+      setShopName('')
       setReferenceNumber('')
       setNotes('')
       setLines([{ ...emptyLine }])
@@ -518,6 +523,7 @@ export default function MaterialReceiptsManagement({
  unit_cost:next==='cut'?'':String(product?.purchase_price??product?.cost_price??0)}
  }))
  }
+ if(next!=='purchase' && supplierId==='one-time')setSupplierId('')
  setKind(next)
 }}><option value="purchase">New purchase</option><option value="opening">Opening stock · full bars or supplies</option><option value="cut">Opening stock · cut pieces</option></select></label>
         <label className={labelClass}>Rack / location (optional)<input className={inputClass} value={rack} disabled={saving} maxLength={80} onChange={e=>setRack(e.target.value)} placeholder="e.g. Rack C"/></label></div>
@@ -536,12 +542,22 @@ export default function MaterialReceiptsManagement({
               disabled={saving || loading}
             >
               <option value="">Select supplier (optional)</option>
+              {kind==='purchase' && <option value="one-time">One-time shop · No registration</option>}
               {suppliers.map((supplier) => (
                 <option key={supplier.id} value={supplier.id}>
                   {supplier.name}
                 </option>
               ))}
             </select>
+            {oneTime && (
+              <div className="mt-3 rounded-xl border border-(--brand-line) bg-stone-50 p-3">
+                <label className={labelClass} htmlFor="receipt-shop">Shop name *</label>
+                <input id="receipt-shop" className={inputClass} required maxLength={120}
+                  value={shopName} disabled={saving} onChange={e=>setShopName(e.target.value)}
+                  placeholder="e.g. City Hardware, Kesbewa" />
+                <p className="mt-1 text-xs text-stone-600">Saved on this receipt only. No supplier account will be created.</p>
+              </div>
+            )}
           </div>
           <div>
             <label htmlFor="receipt-reference" className={labelClass}>

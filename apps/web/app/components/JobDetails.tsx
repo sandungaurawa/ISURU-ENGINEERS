@@ -1,5 +1,6 @@
 'use client'
 
+import JobText from './JobText'
 import { formatLength } from '@/lib/length'
 import { useEffect, useRef, useState } from 'react'
 import type { JobDetailsData } from '../api/jobs/details/route'
@@ -92,7 +93,7 @@ export default function JobDetails({job, close}: {job: Job; close: () => void}) 
         {job.due_date && <span>{l('Due','නියමිත දිනය')} · {date(job.due_date)}</span>}
         {job.completed_at && <span>{l('Completed','අවසන් කළ දිනය')} · {date(job.completed_at)}</span>}
       </div>
-      {(job.description || job.notes) && <p className="whitespace-pre-line wrap-anywhere text-sm text-gray-600">{[job.description,job.notes].filter(Boolean).join('\n')}</p>}
+      <JobText description={job.description} notes={job.notes} />
       <JobTeam jobId={job.id} />
       {failed ? <button type="button" role="alert" onClick={()=>{setFailed(false);setVersion(v=>v+1)}}>{l('Could not load history. Retry','විස්තර ලබාගත නොහැක. නැවත උත්සාහ කරන්න')}</button>
         : !data ? <p role="status">{l('Loading job history…','විස්තර ලබාගනිමින්…')}</p> : <>
@@ -105,6 +106,7 @@ export default function JobDetails({job, close}: {job: Job; close: () => void}) 
           </div>)}
         </div>
         <div className="rounded-xl border border-gray-200 p-4 text-sm">
+          {data.estimatedCost!=null && <div className="rounded-lg bg-stone-50 p-3 text-sm"><p>{l('Quotation cost estimate','ඇස්තමේන්තු කළ වියදම')} · {money(data.estimatedCost)}</p><p>{l('Recorded cost minus estimate','සටහන් කළ වියදම හා ඇස්තමේන්තුව අතර වෙනස')} · {money(data.cost-data.estimatedCost)}</p></div>}
           <div className="flex justify-between gap-2 font-semibold"><span>{l('Recorded job costs','සටහන් කළ වැඩ වියදම')}</span>{money(data.cost)}</div>
           <div className="my-3 grid grid-cols-2 gap-3 border-t border-gray-200 pt-3 sm:grid-cols-4">
             {[data.materials,data.cutting,data.labour,data.other].map((n,i)=><div key={i}><p className="text-xs text-gray-500">{tabs[i+2]}</p>{money(n)}</div>)}

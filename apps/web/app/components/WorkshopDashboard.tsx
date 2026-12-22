@@ -165,7 +165,9 @@ export default function WorkshopDashboard({ name, role, navigate }: Props) {
         ]),
   ]
   const quick: [string, string, LucideIcon][] = [
-    ['jobs', 'Jobs / Projects', BriefcaseBusiness],
+    role === 'admin' ? ['reports', 'Reports', BriefcaseBusiness] : ['jobs', 'Jobs / Projects', BriefcaseBusiness],
+    role === 'admin' ? ['jobs','Jobs / Projects',BriefcaseBusiness] : ['labour','Labour & Workers',BriefcaseBusiness],
+    ['requests','Workshop requests',FileText],
     ['quotations', 'Quotations', FileText],
     ...(manager
       ? ([
@@ -207,7 +209,7 @@ export default function WorkshopDashboard({ name, role, navigate }: Props) {
             {data ? date(data.today, true) : 'ISURU ENGINEERS'}
           </p>
           <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
-            {l('Workshop overview', 'වැඩපොළේ තත්ත්වය')}
+            {role === 'admin' ? l('Business overview','ව්‍යාපාරයේ තත්ත්වය') : l('Workshop overview', 'වැඩපොළේ තත්ත්වය')}
           </h1>
           <p className="mt-1 text-stone-600">
             {l('Welcome', 'ආයුබෝවන්')}, {name}

@@ -34,6 +34,10 @@ const actions = {
   material_deleted: 'Material deleted',
   stock_adjustment: 'Stock adjustment',
   stock_movement: 'Stock movement',
+  worker_link: 'Worker linked',
+  worker_unlink: 'Worker unlinked',
+  workshop_request: 'Workshop request submitted',
+  request_review: 'Workshop request reviewed',
   job_created: 'Job created',
 }
 

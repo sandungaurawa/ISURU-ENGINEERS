@@ -4,7 +4,7 @@ import bcrypt from 'bcryptjs'
 import { getCurrentUser } from '@/lib/auth/session'
 import { supabaseAdmin } from '@/lib/supabase/admin'
 
-const allowedRoles = ['admin', 'manager', 'cashier', 'staff']
+const allowedRoles = ['admin', 'manager', 'staff']
 
 function generateUsernameCandidates(fullName: string): string[] {
   const parts = fullName

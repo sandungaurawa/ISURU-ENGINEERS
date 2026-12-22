@@ -201,6 +201,10 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: 'Check the worker name, daily wage and contact details.' }, { status: 400 })
       }
 
+      if (body.action === 'update_worker' && user.role !== 'admin') {
+        const {data} = await supabaseAdmin.from('workshop_workers').select('daily_rate').eq('id', body.worker_id).maybeSingle()
+        if (!data || Number(data.daily_rate) !== body.daily_rate) return NextResponse.json({error:'Admin approval required.'},{status:403})
+      }
       if (body.action === 'create_worker') {
         const { data, error } = await supabaseAdmin.rpc('create_workshop_worker', {
           p_full_name: fullName,
@@ -309,6 +313,7 @@ export async function POST(request: NextRequest) {
     }
 
     if (body.action === 'record_payment') {
+      if (user.role !== 'admin') return NextResponse.json({error:'Admin approval required.'},{status:403})
       const reference = optionalText(body.reference_number, 100)
       const notes = optionalText(body.notes, 1000)
       if (

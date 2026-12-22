@@ -1,5 +1,7 @@
 'use client'
 
+import { Pencil, Power, Search, Plus, X } from 'lucide-react'
+import { families, workDrawing, JobTypeSketch } from './JobTypeSketch'
 import { useLanguage } from '../i18n/language'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 
@@ -19,18 +21,16 @@ type JobTypeForm = {
 
 const emptyForm: JobTypeForm = { name: '', description: '' }
 const inputClass =
-  'w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-(--brand-brown) focus:ring-2 focus:ring-blue-100'
+  'w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-(--brand-brown) focus:ring-2 focus:ring-(--brand-sand)'
 
-export default function JobTypesManagement({
-  userRole,
-}: {
-  userRole: string
-}) {
-  const { t } = useLanguage()
+export default function JobTypesManagement({ userRole }: { userRole: string }) {
+  const { t, language } = useLanguage()
+  const si = language === 'si'
   const canManage = ['admin', 'manager'].includes(userRole.toLowerCase())
   const [jobTypes, setJobTypes] = useState<JobType[]>([])
   const [search, setSearch] = useState('')
-  const [showInactive, setShowInactive] = useState(false)
+  const [status, setStatus] = useState('active')
+  const [family, setFamily] = useState(0)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [modalOpen, setModalOpen] = useState(false)
@@ -45,8 +45,7 @@ export default function JobTypesManagement({
 
     try {
       const params = new URLSearchParams()
-      if (search.trim()) params.set('search', search.trim())
-      if (showInactive && canManage) {
+      if (canManage) {
         params.set('include_inactive', 'true')
       }
 
@@ -58,20 +57,16 @@ export default function JobTypesManagement({
 
       setJobTypes(result.job_types ?? [])
     } catch (loadError) {
-      setError(
-        loadError instanceof Error
-          ? loadError.message
-          : 'Unable to load job types.'
-      )
+      setError(loadError instanceof Error ? loadError.message : 'Unable to load job types.')
     } finally {
       setLoading(false)
     }
-  }, [canManage, search, showInactive])
+  }, [canManage])
 
   useEffect(() => {
     const timer = setTimeout(() => {
       void loadJobTypes()
-    }, 200)
+    }, 0)
 
     return () => clearTimeout(timer)
   }, [loadJobTypes])
@@ -118,7 +113,7 @@ export default function JobTypesManagement({
                 name,
                 description: form.description.trim() || null,
               }
-            : { name, description: form.description.trim() || null }
+            : { name, description: form.description.trim() || null },
         ),
       })
       const result = await response.json()
@@ -129,18 +124,15 @@ export default function JobTypesManagement({
       setModalOpen(false)
       setEditingJobType(null)
       setForm(emptyForm)
-      setSuccess(
-        editing
-          ? 'Job type updated successfully.'
-          : 'Job type added successfully.'
-      )
+      if (!editing) {
+        setFamily(0)
+        setSearch('')
+        setStatus('active')
+      }
+      setSuccess(editing ? 'Job type updated successfully.' : 'Job type added successfully.')
       await loadJobTypes()
     } catch (submitError) {
-      setError(
-        submitError instanceof Error
-          ? submitError.message
-          : 'Unable to save job type.'
-      )
+      setError(submitError instanceof Error ? submitError.message : 'Unable to save job type.')
     } finally {
       setSaving(false)
     }
@@ -170,15 +162,11 @@ export default function JobTypesManagement({
         throw new Error(result.error || 'Failed to update job type status.')
       }
 
-      setSuccess(
-        jobType.is_active ? 'Job type deactivated.' : 'Job type activated.'
-      )
+      setSuccess(jobType.is_active ? 'Job type deactivated.' : 'Job type activated.')
       await loadJobTypes()
     } catch (toggleError) {
       setError(
-        toggleError instanceof Error
-          ? toggleError.message
-          : 'Unable to update job type status.'
+        toggleError instanceof Error ? toggleError.message : 'Unable to update job type status.',
       )
     } finally {
       setSaving(false)
@@ -187,8 +175,23 @@ export default function JobTypesManagement({
 
   const activeCount = jobTypes.filter((jobType) => jobType.is_active).length
 
+  const term = search.trim().toLowerCase()
+  const results = jobTypes
+    .filter(
+      (j) =>
+        (status === 'all' || j.is_active === (status === 'active')) &&
+        [j.name, j.description].join(' ').toLowerCase().includes(term),
+    )
+    .map((j) => ({ ...j, ...workDrawing(j.name) }))
+  const visible = results.filter((row) => !family || row.family === family)
+  const filtered = !!search || family !== 0 || status !== 'active'
+  function clear() {
+    setSearch('')
+    setFamily(0)
+    setStatus('active')
+  }
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">{t('Job Types')}</h1>
@@ -200,9 +203,10 @@ export default function JobTypesManagement({
           <button
             type="button"
             onClick={openAddModal}
-            className="rounded-lg bg-(--brand-brown) px-5 py-2.5 text-sm font-semibold text-white hover:bg-(--brand-brown-dark)"
+            className="inline-flex items-center gap-2 justify-center rounded-lg bg-(--brand-brown) px-5 py-2.5 text-sm font-semibold text-white hover:bg-(--brand-brown-dark)"
           >
-            + {t('Add Job Type')}
+            <Plus size={17} />
+            {t('Add Job Type')}
           </button>
         )}
       </div>
@@ -224,129 +228,158 @@ export default function JobTypesManagement({
         </div>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="rounded-xl border border-gray-200 bg-white p-5">
-          <p className="text-sm text-gray-500">Job types shown</p>
-          <p className="mt-2 text-3xl font-bold text-gray-900">
-            {jobTypes.length}
-          </p>
-        </div>
-        <div className="rounded-xl border border-gray-200 bg-white p-5">
-          <p className="text-sm text-gray-500">Active</p>
-          <p className="mt-2 text-3xl font-bold text-green-600">
-            {activeCount}
-          </p>
-        </div>
-      </div>
-
-      <div className="flex flex-col gap-3 rounded-xl border border-gray-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
-        <input
-          type="search"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder="Search job types..."
-          aria-label="Search job types"
-          className={`${inputClass} sm:max-w-md`}
-        />
-        {canManage && (
-          <label className="flex cursor-pointer items-center gap-2 text-sm text-gray-600">
-            <input
-              type="checkbox"
-              checked={showInactive}
-              onChange={(event) => setShowInactive(event.target.checked)}
-              className="h-4 w-4 rounded"
-            />
-            Include inactive job types
-          </label>
-        )}
-      </div>
-
-      <section className="work-directory overflow-hidden rounded-xl border border-(--brand-line) bg-white shadow-sm">
-        <div className="border-b border-gray-200 px-5 py-4">
-          <h2 className="font-semibold text-gray-900">{t('Job type directory')}</h2>
-          <p className="mt-1 text-xs text-gray-500">
-            {jobTypes.length} job type(s) found
-          </p>
-        </div>
-
-        {loading ? (
-          <div className="p-10 text-center text-sm text-gray-500">
-            Loading job types...
+      <section aria-labelledby="job-directory" className="space-y-4">
+        <div className="space-y-4 rounded-xl border border-(--brand-line) bg-white p-4 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 id="job-directory" className="font-semibold">
+                {t('Job type directory')}
+              </h2>
+              <p aria-live="polite" className="mt-1 text-xs text-stone-600">
+                {visible.length} / {jobTypes.length} {si ? 'පෙන්වයි' : 'shown'} · {activeCount}{' '}
+                {t('Active')}
+                {canManage && (
+                  <>
+                    {' '}
+                    · {jobTypes.length - activeCount} {t('Inactive')}
+                  </>
+                )}
+              </p>
+            </div>
+            <div className="flex w-full flex-wrap gap-2 lg:w-auto">
+              <label className="relative min-w-0 flex-1 lg:w-80 lg:flex-none">
+                <Search
+                  size={16}
+                  className="pointer-events-none absolute top-3.5 left-3 text-stone-500"
+                />
+                <input
+                  type="search"
+                  aria-label={si ? 'වැඩ වර්ග සොයන්න' : 'Search job types'}
+                  placeholder={si ? 'නම හෝ විස්තරය සොයන්න' : 'Search name or description'}
+                  className={inputClass + ' pl-9!'}
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+              </label>
+              {canManage && (
+                <select
+                  aria-label={t('Status')}
+                  value={status}
+                  onChange={(e) => setStatus(e.target.value)}
+                  className="rounded-lg border border-(--brand-line) bg-white px-3 py-2 text-sm"
+                >
+                  <option value="active">{t('Active')}</option>
+                  <option value="inactive">{t('Inactive')}</option>
+                  <option value="all">{t('All statuses')}</option>
+                </select>
+              )}
+            </div>
           </div>
-        ) : jobTypes.length === 0 ? (
-          <div className="p-12 text-center">
-            <p className="font-medium text-gray-800">No job types found</p>
-            <p className="mt-1 text-sm text-gray-500">
-              Add a job type or adjust your search.
-            </p>
+          <div className="flex flex-wrap items-center gap-2 border-t border-(--brand-sand) pt-3">
+            {families.map((labels, i) => (
+              <button
+                type="button"
+                key={labels[0]}
+                aria-pressed={family === i}
+                onClick={() => setFamily(i)}
+                className="inline-flex items-center gap-2 rounded-lg border border-(--brand-line) px-3 py-2 text-sm font-medium hover:border-(--brand-brown) aria-pressed:border-(--brand-brown) aria-pressed:bg-(--brand-brown) aria-pressed:text-white"
+              >
+                {labels[si ? 1 : 0]}{' '}
+                <span className="text-xs tabular-nums">
+                  {i ? results.filter((j) => j.family === i).length : results.length}
+                </span>
+              </button>
+            ))}
+            {filtered && (
+              <button
+                onClick={clear}
+                className="inline-flex items-center gap-1 p-2 text-sm text-(--brand-brown) hover:underline"
+              >
+                <X size={14} />
+                {si ? 'ඉවත් කරන්න' : 'Reset'}
+              </button>
+            )}
+          </div>
+        </div>
+        {loading ? (
+          <p role="status" className="p-5 text-center">
+            {t('Loading...')}
+          </p>
+        ) : visible.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-(--brand-line) bg-white p-8 text-center text-sm">
+            {si ? 'වැඩ වර්ග හමු නොවීය' : 'No job types found.'}{' '}
+            {filtered && (
+              <button className="font-medium text-(--brand-brown) underline" onClick={clear}>
+                {si ? 'සියල්ල බලන්න' : 'Show active types'}
+              </button>
+            )}
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[600px] text-left text-sm">
-              <thead className="bg-gray-50 text-xs uppercase text-gray-500">
-                <tr>
-                  <th className="px-5 py-3">{t('Name')}</th>
-                  <th className="px-5 py-3">{t('Description')}</th>
-                  <th className="px-5 py-3">{t('Status')}</th>
+          <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(min(100%,21rem),1fr))]">
+            {visible.map((j) => (
+              <article
+                key={j.id}
+                className="flex min-w-0 flex-col rounded-xl border border-(--brand-line) bg-white shadow-sm transition-colors hover:border-(--brand-brown)"
+              >
+                <div className="flex items-center gap-3 px-4 pt-4">
+                  <JobTypeSketch path={j.path} />
+                  <div className="min-w-0">
+                    <p className="text-xs font-medium text-(--brand-brown)">
+                      {families[j.family][si ? 1 : 0]}
+                    </p>
+                    <h3 className="mt-1 font-bold leading-snug wrap-anywhere text-(--brand-charcoal)">
+                      {j.name}
+                    </h3>
+                  </div>
+                </div>
+                <p className="flex-1 px-4 py-3 text-sm leading-relaxed whitespace-pre-line text-stone-600 wrap-anywhere">
+                  {j.description || (si ? 'විස්තරයක් නැත' : 'No description yet.')}
+                </p>
+                <footer className="mx-4 flex flex-wrap items-center justify-between gap-2 border-t border-(--brand-sand) py-2.5">
+                  <span
+                    className={
+                      'flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ' +
+                      (j.is_active
+                        ? 'bg-emerald-50 text-emerald-800'
+                        : 'bg-stone-100 text-stone-600')
+                    }
+                  >
+                    <span className="size-1.5 rounded-full bg-current" />
+                    {t(j.is_active ? 'Active' : 'Inactive')}
+                  </span>
                   {canManage && (
-                    <th className="px-5 py-3 text-right">{t('Actions')}</th>
-                  )}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100">
-                {jobTypes.map((jobType) => (
-                  <tr key={jobType.id} className="hover:bg-gray-50">
-                    <td className="px-5 py-4 font-semibold text-gray-900">
-                      {jobType.name}
-                    </td>
-                    <td data-label={t('Description')} className="px-5 py-4 text-gray-600">
-                      {jobType.description || '—'}
-                    </td>
-                    <td data-label={t('Status')} className="px-5 py-4">
-                      <span
-                        className={`rounded-full px-3 py-1 text-xs font-medium ${
-                          jobType.is_active
-                            ? 'bg-green-100 text-green-700'
-                            : 'bg-gray-100 text-gray-600'
-                        }`}
+                    <div className="flex flex-wrap items-center gap-1">
+                      <button
+                        disabled={saving}
+                        aria-label={t('Edit') + ' ' + j.name}
+                        onClick={() => openEditModal(j)}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-(--brand-line) px-3 py-2 text-xs font-semibold text-(--brand-brown) hover:bg-(--brand-sand)"
                       >
-                        {jobType.is_active ? 'Active' : 'Inactive'}
-                      </span>
-                    </td>
-                    {canManage && (
-                      <td data-actions="" className="px-5 py-4">
-                        <div className="flex justify-end gap-3">
-                          <button
-                            type="button"
-                            onClick={() => openEditModal(jobType)}
-                            disabled={saving}
-                            className="font-medium text-blue-600 hover:text-blue-800 disabled:opacity-50"
-                          >
-                            Edit
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => void toggleActive(jobType)}
-                            disabled={saving}
-                            className={`font-medium disabled:opacity-50 ${
-                              jobType.is_active
-                                ? 'text-red-600 hover:text-red-800'
-                                : 'text-green-600 hover:text-green-800'
-                            }`}
-                          >
-                            {jobType.is_active ? 'Deactivate' : 'Activate'}
-                          </button>
-                        </div>
-                      </td>
-                    )}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                        <Pencil size={14} />
+                        {t('Edit')}
+                      </button>
+                      <button
+                        disabled={saving}
+                        aria-label={t(j.is_active ? 'Deactivate' : 'Activate') + ' ' + j.name}
+                        onClick={() => void toggleActive(j)}
+                        className={
+                          'inline-flex items-center gap-1.5 rounded-lg px-2 py-2 text-xs font-medium ' +
+                          (j.is_active
+                            ? 'text-stone-600 hover:bg-red-50 hover:text-red-800'
+                            : 'text-emerald-800 hover:bg-emerald-50')
+                        }
+                      >
+                        <Power size={14} />
+                        {t(j.is_active ? 'Deactivate' : 'Activate')}
+                      </button>
+                    </div>
+                  )}
+                </footer>
+              </article>
+            ))}
           </div>
         )}
       </section>
-
       {modalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 p-4">
           <div className="my-8 w-full max-w-xl rounded-xl bg-white shadow-xl">
@@ -438,11 +471,7 @@ export default function JobTypesManagement({
                   disabled={saving}
                   className="rounded-lg bg-(--brand-brown) px-5 py-2.5 text-sm font-semibold text-white hover:bg-(--brand-brown-dark) disabled:opacity-50"
                 >
-                  {saving
-                    ? 'Saving...'
-                    : editingJobType
-                      ? 'Save Changes'
-                      : 'Add Job Type'}
+                  {saving ? 'Saving...' : editingJobType ? 'Save Changes' : 'Add Job Type'}
                 </button>
               </div>
             </form>

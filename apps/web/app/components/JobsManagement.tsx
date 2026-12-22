@@ -1,6 +1,9 @@
 'use client'
 
+import { ArrowRight, CalendarDays, Banknote, Pencil, Plus, Wallet, X } from 'lucide-react'
+import RegisterHeader from './RegisterHeader'
 import CustomerAdvances from './CustomerAdvances'
+import JobText from './JobText'
 import JobDetails from './JobDetails'
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
@@ -109,7 +112,12 @@ export default function JobsManagement({
   userRole: string
   initialSearch?: string
 }) {
-  const { t } = useLanguage()
+  const { t, language } = useLanguage()
+  const si = language === 'si'
+  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Colombo' })
+  const dateLabel = new Intl.DateTimeFormat(si ? 'si-LK' : 'en-GB', {
+    day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Colombo',
+  })
   const [advanceJob, setAdvanceJob] = useState<string | null>(null)
   const [selected, setSelected] = useState<Job | null>(null)
   const canManage = ['admin', 'manager'].includes(userRole.toLowerCase())
@@ -308,9 +316,9 @@ export default function JobsManagement({
           <button
             type="button"
             onClick={openAddModal}
-            className="rounded-lg bg-(--brand-brown) px-5 py-2.5 text-sm font-semibold text-white hover:bg-(--brand-brown-dark)"
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-(--brand-brown) px-5 py-2.5 text-sm font-semibold text-white hover:bg-(--brand-brown-dark)"
           >
-            + {t('Create Job')}
+            <Plus size={17} />{t('Create Job')}
           </button>
         )}
       </div>
@@ -332,42 +340,27 @@ export default function JobsManagement({
         </div>
       )}
 
-      <div className="flex flex-col gap-3 rounded-xl border border-gray-200 bg-white p-4 sm:flex-row sm:items-center">
-        <input
-          type="search"
-          value={search}
-          onChange={(event) => {
-            setSearch(event.target.value)
-            setPage(1)
-          }}
-          placeholder={t('Search job code or title...')}
-          aria-label={t('Search jobs')}
-          className={`${inputClass} sm:max-w-md`}
-        />
-        <select
-          value={statusFilter}
-          onChange={(event) => {
-            setStatusFilter(event.target.value)
-            setPage(1)
-          }}
-          aria-label="Filter jobs by status"
-          className={`${inputClass} sm:max-w-xs`}
-        >
-          <option value="">All statuses</option>
-          {jobStatuses.map((status) => (
-            <option key={status} value={status}>
-              {statusLabels[status]}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      <section className="work-directory overflow-hidden rounded-xl border border-(--brand-line) bg-white shadow-sm">
-        <div className="border-b border-gray-200 px-5 py-4">
-          <h2 className="font-semibold text-gray-900">{t('Workshop jobs')}</h2>
-          <p className="mt-1 text-xs text-gray-500">{total} job(s) found</p>
-        </div>
-
+      <section className="workshop-register overflow-hidden rounded-xl border border-(--brand-line) bg-white shadow-sm">
+        <RegisterHeader kind="jobs" title={t('Workshop jobs')}
+          count={loading ? '…' : (si ? 'වැඩ ' : 'Jobs · ') + total}
+          search={search} onSearch={value => { setSearch(value); setPage(1) }}
+          label={t('Search jobs')} placeholder={t('Search job code or title...')}>
+          {(search || statusFilter) && (
+            <button type="button" className="flex items-center gap-1 rounded-lg px-2 py-2 text-sm font-semibold text-(--brand-brown) hover:bg-stone-50"
+              onClick={() => { setSearch(''); setStatusFilter(''); setPage(1) }}>
+              <X size={15} />{t('Clear filters')}
+            </button>
+          )}
+          <div role="group" aria-label={t('Status')} className="flex basis-full flex-wrap gap-2">
+            {['', ...jobStatuses].map(status => (
+              <button key={status} type="button" aria-pressed={statusFilter === status}
+                onClick={() => { setStatusFilter(status); setPage(1) }}
+                className="rounded-lg border border-(--brand-line) px-3 py-2 text-sm font-medium hover:bg-stone-50 aria-pressed:border-(--brand-brown) aria-pressed:bg-(--brand-brown) aria-pressed:text-white">
+                {status ? t(statusLabels[status as JobStatus]) : t('All statuses')}
+              </button>
+            ))}
+          </div>
+        </RegisterHeader>
         {loading ? (
           <div className="p-10 text-center text-sm text-gray-500">
             {t('Loading jobs...')}
@@ -380,83 +373,88 @@ export default function JobsManagement({
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[980px] text-left text-sm">
-              <thead className="bg-gray-50 text-xs uppercase text-gray-500">
-                <tr>
-                  <th className="px-5 py-3">{t('Job')}</th>
-                  <th className="px-5 py-3">{t('Customer')}</th>
-                  <th className="px-5 py-3">{t('Type')}</th>
-                  <th className="px-5 py-3">{t('Due date')}</th>
-                  <th className="px-5 py-3">{t('Estimate')}</th>
-                  <th className="px-5 py-3">{t('Status')}</th>
-                  {canManage && (
-                    <th className="px-5 py-3 text-right">{t('Actions')}</th>
-                  )}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100">
-                {jobs.map((job) => (
-                  <tr key={job.id} className="hover:bg-gray-50">
-                    <td className="px-5 py-4">
-                      <p className="font-semibold text-gray-900">{job.title}</p>
-                      <p className="mt-1 text-xs text-gray-500">{job.job_code}</p>
-                      {canManage && (
-                        <button type="button" aria-haspopup="dialog" onClick={() => setSelected(job)}
-                          className="mt-2 rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-semibold text-(--brand-brown) hover:bg-gray-50">
-                          {t('Job details')} →
-                        </button>
-                      )}
-                    </td>
-                    <td data-label={t('Customer')} className="px-5 py-4 text-gray-700">
-                      <p>{job.customer_name}</p>
-                      {job.customer_code && (
-                        <p className="mt-1 text-xs text-gray-500">
-                          {job.customer_code}
-                        </p>
-                      )}
-                    </td>
-                    <td data-label={t('Type')} className="px-5 py-4 text-gray-700">
-                      {job.job_type_name}
-                    </td>
-                    <td data-label={t('Due date')} className="px-5 py-4 text-gray-600">
-                      {job.due_date || '—'}
-                    </td>
-                    <td data-label={t('Estimate')} className="px-5 py-4 text-gray-700">
-                      {formatLkr(Number(job.estimated_amount))}
-                    </td>
-                    <td data-label={t('Status')} className="px-5 py-4">
-                      <span
-                        className={`rounded-full px-3 py-1 text-xs font-medium ${statusStyles[job.status]}`}
-                      >
-                        {statusLabels[job.status]}
+          <ul className="grid gap-4 bg-stone-50 p-3 sm:p-5 @min-[58rem]:grid-cols-2">
+            {jobs.map(job => {
+              const open = job.status !== 'COMPLETED' && job.status !== 'CANCELLED'
+              const late = open && job.due_date && job.due_date < today
+              return (
+                <li key={job.id} className="flex min-w-0 flex-col gap-4 rounded-xl border border-(--brand-line) bg-white p-4 text-sm wrap-anywhere shadow-sm transition-shadow hover:shadow-md sm:p-5">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0 flex-[1_1_12rem]">
+                      <p className="text-xs font-semibold text-(--brand-brown)">{si ? 'වැඩයේ නම' : 'Job title'}</p>
+                      <h3 className="mt-1 text-lg leading-snug font-semibold">{job.title}</h3>
+                    </div>
+                    <div>
+                      <p className="mb-1 text-xs font-medium text-stone-600">{t('Status')}</p>
+                      <span className={'inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold ' + statusStyles[job.status]}>
+                        <span className="size-1.5 rounded-full bg-current" />{t(statusLabels[job.status])}
                       </span>
-                    </td>
-                    {canManage && (
-                      <td data-actions="" className="px-5 py-4 text-right">
-                        <button type="button" onClick={() => setAdvanceJob(job.id)}
-                          className="mr-4 whitespace-nowrap font-semibold text-(--brand-brown) hover:underline">
-                          {t('Customer advances')}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => openEditModal(job)}
-                          disabled={saving}
-                          className="font-medium text-blue-600 hover:text-blue-800 disabled:opacity-50"
-                        >
-                          Edit
-                        </button>
-                      </td>
+                    </div>
+                  </div>
+                  <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] gap-x-4 gap-y-3 border-t border-(--brand-sand) pt-3">
+                    <div>
+                      <dt className="text-xs font-medium text-stone-600">{si ? 'වැඩ අංකය' : 'Job code'}</dt>
+                      <dd className="mt-1 font-mono text-[13px] font-semibold text-(--brand-brown)">{job.job_code}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs font-medium text-stone-600">{si ? 'පාරිභෝගික අංකය' : 'Customer code'}</dt>
+                      <dd className="mt-1 font-mono text-[13px] font-semibold text-(--brand-brown)">{job.customer_code || t('No customer code')}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs font-medium text-stone-600">{si ? 'පාරිභෝගිකයාගේ නම' : 'Customer name'}</dt>
+                      <dd className="mt-1 font-semibold">{job.customer_name}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs font-medium text-stone-600">{t('Job type')}</dt>
+                      <dd className="mt-1 font-semibold">{job.job_type_name}</dd>
+                    </div>
+                  </dl>
+                  <JobText description={job.description} notes={canManage ? job.notes : null} preview />
+                  <div className="mt-auto flex flex-wrap gap-x-4 gap-y-1 text-xs text-stone-600">
+                    {job.created_at && <span>{si ? 'සෑදූ දිනය' : 'Created'} · {dateLabel.format(new Date(job.created_at))}</span>}
+                    {job.completed_at && <span className="font-medium text-green-800">{si ? 'නිම කළ දිනය' : 'Completed on'} · {dateLabel.format(new Date(job.completed_at))}</span>}
+                  </div>
+                  <dl className="flex flex-wrap gap-3 rounded-lg bg-stone-50 p-3">
+                    {job.start_date && (
+                      <div className="flex-[1_1_8rem]">
+                        <dt className="flex items-center gap-1.5 text-xs text-stone-600"><CalendarDays size={14} />{t('Start date')}</dt>
+                        <dd className="mt-1 font-semibold">{dateLabel.format(new Date(job.start_date))}</dd>
+                      </div>
                     )}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                    <div className="flex-[1_1_9rem]">
+                      <dt className="flex items-center gap-1.5 text-xs text-stone-600"><CalendarDays size={14} />{t('Due date')}</dt>
+                      <dd className="mt-1 font-semibold">
+                        {job.due_date ? <time dateTime={job.due_date}>{dateLabel.format(new Date(job.due_date))}</time> : (si ? 'නියම කර නැත' : 'Not set')}
+                        {late && <span className="block text-xs text-red-700">{si ? 'නියමිත දිනය පසු වී ඇත' : 'Overdue'}</span>}
+                        {open && job.due_date === today && <span className="block text-xs text-amber-800">{si ? 'අද නිම කළ යුතුයි' : 'Due today'}</span>}
+                      </dd>
+                    </div>
+                    <div className="flex-[1_1_9rem]">
+                      <dt className="flex items-center gap-1.5 text-xs text-stone-600"><Banknote size={14} />{t('Estimate')}</dt>
+                      <dd className="mt-1 font-semibold tabular-nums">{formatLkr(Number(job.estimated_amount))}</dd>
+                    </div>
+                  </dl>
+                  {canManage && (
+                    <div data-actions="" className="flex flex-wrap gap-2 border-t border-(--brand-sand) pt-3 text-(--brand-brown)">
+                      <button type="button" className="next-action" aria-haspopup="dialog" onClick={() => setSelected(job)}>
+                        {t('Job details')} <ArrowRight size={15} />
+                      </button>
+                      <button type="button" onClick={() => setAdvanceJob(job.id)}>
+                        <Wallet size={15} />{t('Customer advances')}
+                      </button>
+                      <button type="button" disabled={saving} onClick={() => openEditModal(job)}>
+                        <Pencil size={15} />{t('Edit')}
+                      </button>
+                    </div>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
         )}
 
         {!loading && total > 0 && (
-          <div className="flex items-center justify-between border-t border-gray-200 px-5 py-3 text-sm text-gray-600">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-gray-200 px-5 py-3 text-sm text-gray-600">
             <span>
               Page {page} of {totalPages}
             </span>
@@ -658,6 +656,7 @@ export default function JobsManagement({
                   <label htmlFor="job-description" className={labelClass}>
                     {t('Description')}
                   </label>
+                  <p className="mb-2 text-xs text-stone-600">{si ? 'ක්‍රියාත්මක වැඩවල නම සහ විස්තර සේවකයන්ට පෙනේ. පුද්ගලික කරුණු Notes තුළ තබන්න.' : 'Staff see the title and description of open jobs. Keep private details in Notes.'}</p>
                   <textarea
                     id="job-description"
                     rows={3}

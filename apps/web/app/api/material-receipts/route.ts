@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { readReceiptShop, receiptNotes } from '@/lib/receiptShop'
 import { getCurrentUser } from '@/lib/auth/session'
 import { supabaseAdmin } from '@/lib/supabase/admin'
 
@@ -119,7 +120,7 @@ function readReceiptLine(value: unknown): ReceiptLineInput | null {
 
 export async function GET(request:NextRequest) {
   try {
-    const { response: authorizationResponse } = await getAuthorizedUser()
+    const { user, response: authorizationResponse } = await getAuthorizedUser()
     if (authorizationResponse) return authorizationResponse
 
     const productId=request.nextUrl.searchParams.get('product_id')
@@ -263,16 +264,18 @@ export async function GET(request:NextRequest) {
       receipts: receiptRows.map((receipt) => {
         const receiptItems = itemsByTransaction.get(receipt.id) ?? []
         const correction = correctionsByOriginalId.get(receipt.id) ?? null
+        const shop = readReceiptShop(receipt.supplier_id ? null : receipt.notes)
         const productsInReceipt = new Set(
           receiptItems.map((item) => item.product_id)
         )
 
         return {
           ...receipt,
+          notes: receipt.supplier_id ? receipt.notes : shop.notes,
           supplier_name: receipt.supplier_id
             ? suppliersById.get(receipt.supplier_id)?.name ?? 'Unknown supplier'
-            : null,
-          can_correct:
+            : shop.name,
+          can_correct: user?.role === 'admin' &&
             !correction &&
             receiptItems.length > 0 &&
             productsInReceipt.size === 1 &&
@@ -354,6 +357,12 @@ export async function POST(request: NextRequest) {
     const notes = body.notes
     const rawLines = body.lines
     const correctionOf = body.correction_of
+    if (correctionOf && user.role !== 'admin') return NextResponse.json({error:'Admin approval required.'},{status:403})
+    const shop = body.one_time_shop
+    if (shop != null && (typeof shop !== 'string' || !shop.trim() || shop.length > 120 ||
+        /[\r\n]/.test(shop) || supplierId || opening || correctionOf)) {
+      return NextResponse.json({error:'Enter a shop name for this purchase only.'},{status:400})
+    }
 
     if (
       correctionOf !== undefined &&
@@ -398,6 +407,10 @@ export async function POST(request: NextRequest) {
       )
     }
 
+    const savedNotes = receiptNotes(typeof shop === 'string' ? shop.trim() : '', typeof notes === 'string' ? notes : '')
+    if (savedNotes && savedNotes.length > 2000) {
+      return NextResponse.json({error:'Shorten the receipt notes to leave room for the shop name.'},{status:400})
+    }
     if (!Array.isArray(rawLines) || rawLines.length < 1 || rawLines.length > 100) {
       return NextResponse.json(
         { error: 'A receipt must contain between 1 and 100 lines.' },
@@ -444,7 +457,7 @@ export async function POST(request: NextRequest) {
               typeof referenceNumber === 'string'
                 ? referenceNumber.trim()
                 : null,
-            p_notes: typeof notes === 'string' ? notes.trim() : null,
+            p_notes: savedNotes,
             p_created_by: user.id,
             p_lines: lines,
           }).setHeader('x-workshop-actor', user.id)
