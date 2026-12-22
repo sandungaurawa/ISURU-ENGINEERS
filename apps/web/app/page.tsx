@@ -426,8 +426,8 @@ export default function Home() {
           activeSection={activeSection}
           onSectionChange={section=>{setJobSearch("");openMaterial(section)}}
         >
-        {(activeSection === 'requests' || (!office && activeSection !== 'settings')) && (
-          <WorkshopAccess key={activeSection} role={user.role} section={activeSection} go={setActiveSection} />
+        {(activeSection === 'requests' || activeSection === 'attention' || (!office && activeSection !== 'settings')) && (
+          <WorkshopAccess key={`access:${activeSection}`} role={user.role} section={activeSection} go={setActiveSection} />
         )}
         {office && activeSection === 'dashboard' && (
           <WorkshopDashboard name={user.full_name||user.username} role={user.role}
@@ -518,7 +518,7 @@ export default function Home() {
           <JobsManagement userRole={user.role} initialSearch={jobSearch} />
         )}
 
-        <WorkshopMaterials key={activeSection} section={activeSection} role={user.role} initial={stockProduct} go={openMaterial}/>
+        <WorkshopMaterials key={`materials:${activeSection}`} section={activeSection} role={user.role} initial={stockProduct} go={openMaterial}/>
         {activeSection === 'material-issue' && (
           <MaterialIssuesManagement userRole={user.role} />
         )}

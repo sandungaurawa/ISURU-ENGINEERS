@@ -225,8 +225,86 @@ const flows = [
     'ලියාපදිංචිය|පරිපාලක පරීක්ෂාව|භූමිකාව|අවශ්‍ය නම් සේවක සම්බන්ධය|විගණනය',
   ],
 ]
+// Node centres use a three-column grid. Side branches join only where indicated.
+const map = [
+  [1, 0, 'Customer inquiry', 'පාරිභෝගික විමසීම', 'customers'],
+  [1, 1, 'Quotation needed?', 'මිල ගණන් අවශ්‍යද?', '', 'decision'],
+  [0, 2, 'Create direct job', 'කෙළින්ම වැඩය සාදන්න', 'jobs'],
+  [1, 2, 'Customer or Quick Quote', 'පාරිභෝගිකයා හෝ Quick Quote', 'quotations'],
+  [1, 3, 'Sketch & measurements', 'සැලැස්ම හා මිනුම්', 'quotations'],
+  [1, 4, 'Materials, labour & profit estimate', 'ද්‍රව්‍ය, ශ්‍රමය හා අපේක්ෂිත ලාභය', 'quotations'],
+  [1, 5, 'Print / PDF / WhatsApp', 'මුද්‍රණය / PDF / WhatsApp', 'quotations'],
+  [1, 6, 'Customer decision?', 'පාරිභෝගික තීරණය?', '', 'decision'],
+  [2, 6, 'Revise quotation', 'මිල ගණන් සංශෝධනය', 'quotations'],
+  [2, 7, 'Rejected · Stop', 'ප්‍රතික්ෂේපයි · අවසන්', 'quotations', 'stop'],
+  [1, 7, 'Link customer & create job', 'පාරිභෝගිකයා සම්බන්ධ කර වැඩය සාදන්න', 'quotations'],
+  [1, 8, 'Workshop job', 'වැඩපළේ වැඩය', 'jobs', 'main'],
+  [2, 8, 'Optional advance', 'අත්තිකාරමක් ඇත්නම්', 'jobs'],
+  [1, 9, 'Fabrication', 'නිෂ්පාදනය', 'jobs', 'main'],
+  [0, 10, 'Tools & equipment', 'උපකරණ භාවිතය', 'tools'],
+  [1, 10, 'Material use & offcuts', 'ද්‍රව්‍ය භාවිතය හා ඉතිරි කෑලි', 'use-materials'],
+  [2, 10, 'Job expenses', 'වැඩයට අදාළ වියදම්', 'expenses'],
+  [1, 11, 'Complete job', 'වැඩය අවසන් කරන්න', 'jobs'],
+  [0, 12, 'Job cost analysis', 'වැඩයේ පිරිවැය', 'jobs'],
+  [1, 12, 'Invoice less advance', 'අත්තිකාරම අඩු කළ බිල්පත', 'invoices'],
+  [1, 13, 'Collect payment', 'ගෙවීම ලබාගන්න', 'invoices'],
+  [1, 14, 'Balance due?', 'හිඟ මුදලක් තිබේද?', '', 'decision'],
+  [2, 14, 'Follow up on balance', 'හිඟ මුදල ගැන විමසන්න', 'invoices'],
+  [1, 15, 'Fully paid', 'සම්පූර්ණයෙන් ගෙවා ඇත', 'invoices', 'main'],
+  [0, 15, 'Profit analysis', 'ලාභ විශ්ලේෂණය', 'jobs'],
+  [1, 16, 'Reports & dashboard', 'වාර්තා හා සාරාංශය', 'reports', 'main'],
+]
+// Coordinates correspond to x = 130, 430, 730 and y = 50 + 110 * row.
+const paths = [
+  'M430 82V128',
+  'M430 192V238',
+  'M330 160H130V238',
+  'M430 302V348',
+  'M430 412V458',
+  'M430 522V568',
+  'M430 632V678',
+  'M530 710H628',
+  'M730 678V380H532',
+  'M430 742V788',
+  'M505 742V764H730V788',
+  'M430 852V898',
+  'M130 302V930H328',
+  'M530 930H628',
+  'M430 962V1008',
+  'M430 1072V1110H130V1118',
+  'M430 1072V1118',
+  'M430 1072V1110H730V1118',
+  'M130 1182V1220H430',
+  'M730 1182V1220H430',
+  'M430 1182V1228',
+  'M430 1292V1338',
+  'M330 1260H130V1338',
+  'M830 930H844V1370H532',
+  'M430 1402V1448',
+  'M430 1512V1558',
+  'M530 1590H628',
+  'M730 1558V1480H532',
+  'M430 1622V1668',
+  'M130 1402V1668',
+  'M330 1370H277V1700H232',
+  'M130 1732V1810H328',
+  'M430 1732V1778',
+]
+const labels = [
+  [269, 160, 'No', 'නැහැ'],
+  [430, 215, 'Yes', 'ඔව්'],
+  [580, 710, 'Revise', 'වෙනස් කරන්න'],
+  [430, 765, 'Approved', 'අනුමතයි'],
+  [610, 764, 'Rejected', 'ප්‍රතික්ෂේපයි'],
+  [580, 1590, 'Yes', 'ඔව්'],
+  [430, 1645, 'No', 'නැහැ'],
+]
+
 export async function GET() {
   const user = await getCurrentUser()
   if (user?.role !== 'admin') return NextResponse.json({ error: 'Admin only' }, { status: 403 })
-  return NextResponse.json({ topics, flows }, { headers: { 'Cache-Control': 'private, no-store' } })
+  return NextResponse.json(
+    { topics, flows, chart: { nodes: map, paths, labels } },
+    { headers: { 'Cache-Control': 'private, no-store' } },
+  )
 }

@@ -22,6 +22,17 @@ export async function GET(req: NextRequest) {
   const admin = user.role === 'admin'
   const office = admin || user.role === 'manager'
   const view = req.nextUrl.searchParams.get('view')
+  if (view === 'alerts' || view === 'attention') {
+    if (!office) return denied()
+    const kinds = admin ? [...adminKinds, 'Tool damage'] : ['Material use / return', 'Tool issue / return', 'Tool damage']
+    const countOnly = view === 'alerts'
+    const result = await db.from('workshop_requests')
+      .select('id,author_name,kind,detail,created_at,decision', {count:'exact',head:countOnly})
+      .is('decision',null).neq('author_id',user.id).in('kind',kinds)
+      .order('created_at',{ascending:true}).limit(100)
+    if (result.error) return send({error:'Cannot load alerts.'},503)
+    return send(countOnly ? {count:result.count} : {requests:result.data,kinds:[],count:result.count})
+  }
   if (view === 'requests') {
     let query = db
       .from('workshop_requests')

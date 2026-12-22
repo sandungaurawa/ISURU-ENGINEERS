@@ -6,6 +6,7 @@ import { formatLength } from '@/lib/length'
 import { useLanguage } from '../i18n/language'
 
 type Data = {
+  count?: number
   types?: { name: string }[]
   sizes?: {
     size_name: string
@@ -149,9 +150,12 @@ export default function WorkshopAccess({
     tools: 'Tools',
     records: 'My records',
     requests: 'Workshop requests',
+    attention: si ? 'අවධානය අවශ්‍ය ඉල්ලීම්' : 'Requests needing attention',
   }
   useEffect(() => {
     const c = new AbortController()
+    const reload = () => refresh(n=>n+1)
+    if(view==='attention')window.addEventListener('reload-attention',reload)
     fetch(api + '?view=' + view, { signal: c.signal, cache: 'no-store' })
       .then(async (r) => {
         const result = await r.json()
@@ -161,7 +165,7 @@ export default function WorkshopAccess({
       .catch((e) => {
         if (!c.signal.aborted) setError(e.message)
       })
-    return () => c.abort()
+    return () => {c.abort();window.removeEventListener('reload-attention',reload)}
   }, [view, version])
   async function save(body: Record<string, unknown>, form?: HTMLFormElement) {
     if (busy) return
@@ -174,6 +178,7 @@ export default function WorkshopAccess({
         body: JSON.stringify(body),
       })
       if (!r.ok) throw Error((await r.json()).error)
+      if(body.action==='review')window.dispatchEvent(new Event('workshop-reviewed'))
       form?.reset()
       refresh((n) => n + 1)
     } catch (e) {
@@ -197,6 +202,12 @@ export default function WorkshopAccess({
           {t('Refresh')}
         </button>
       </div>
+      {office && (view==='requests'||view==='attention') && (
+        <div className="flex flex-wrap gap-2">
+          <button className={view==='attention'?primary:button} onClick={()=>go('attention')}>{si?'අවධානය අවශ්‍යයි':'Needs attention'}</button>
+          <button className={view==='requests'?primary:button} onClick={()=>go('requests')}>{si?'සියලු ඉල්ලීම්':'All requests'}</button>
+        </div>
+      )}
       {!office && (
         <nav className="flex flex-wrap gap-2">
           {['work', 'stock', 'catalogue', 'equipment', 'records', 'requests'].map((id) => (
@@ -443,10 +454,12 @@ export default function WorkshopAccess({
               </button>
             </form>
           )}
-          {data.requests && (
+          {view==='attention' && data.count===0 && <p className={card}>{si?'දැනට අවධානය අවශ්‍ය ඉල්ලීම් නැහැ.':'No urgent requests pending.'}</p>}
+          {view==='attention' && (data.count??0)>100 && <p>Showing the oldest 100 of {data.count} pending requests.</p>}
+          {!!data.requests?.length && (
             <p>
               {si ? 'ඉල්ලීම් මඟින් ගනුදෙනු ස්වයංක්‍රීයව සිදු නොවේ.' : 'Requests do not post transactions.'}{' '}
-              {office && 'Complete the action in its module before marking done. Latest 100 requests.'}
+              {office && (si ? 'Done කිරීමට පෙර අදාළ අංශයේ ක්‍රියාව අවසන් කරන්න.' : 'Complete the action in its module before marking done.')}
             </p>
           )}
           {data.requests?.map((r) => (

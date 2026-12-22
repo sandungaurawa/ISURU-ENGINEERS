@@ -10,7 +10,7 @@ import {
   BookOpen, LayoutDashboard, Users, ShieldCheck, History, FileText, BriefcaseBusiness, Tags, Landmark,
   Layers, PackagePlus, Boxes, Scissors, Wrench, Recycle,
   HardHat, Wallet, Receipt, Truck, ChartColumn, Settings,
-  Languages, ChevronDown, Menu, Search, Pin, X, LogOut, Zap, Warehouse, CircleDollarSign,
+  Bell, Languages, ChevronDown, Menu, Search, Pin, X, LogOut, Zap, Warehouse, CircleDollarSign,
 } from 'lucide-react'
 import { translate, useLanguage } from '../i18n/language'
 
@@ -132,6 +132,35 @@ export default function DashboardLayout({
   }, [sidebarOpen, activeSection, prefs])
   const admin = user.role === 'admin'
   const office = admin || user.role === 'manager'
+  const [pending,setPending] = useState<number|null>(null)
+  useEffect(()=>{
+    if(!office)return
+    let controller: AbortController | undefined
+    async function update(){
+      if(document.hidden)return
+      controller?.abort()
+      const current = new AbortController()
+      controller=current
+      try{
+        const res=await fetch('/api/workshop-access?view=alerts',{cache:'no-store',signal:current.signal})
+        if(!res.ok)throw Error()
+        const {count}=await res.json()
+        if(!current.signal.aborted)setPending(count)
+      }catch{if(!current.signal.aborted)setPending(null)}
+    }
+    void update()
+    const timer=setInterval(update,60000)
+    document.addEventListener('visibilitychange',update)
+    window.addEventListener('workshop-reviewed',update)
+    return ()=>{
+      controller?.abort()
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange',update)
+      window.removeEventListener('workshop-reviewed',update)
+    }
+  },[office,user.role])
+  const alertLabel = language==='si'?'අවධානය අවශ්‍ය ඉල්ලීම්':'Requests needing attention'
+  const badge = office && pending ? <span className="rounded-full bg-red-700 px-1.5 py-0.5 text-[11px] font-bold leading-4 text-white">{pending>99?'99+':pending}</span> : null
   const requests = {id:'requests',label:'Workshop requests',icon:FileText}
   const staffPages = [
     {id:'work',label:'Active jobs',icon:BriefcaseBusiness},
@@ -151,7 +180,7 @@ export default function DashboardLayout({
   }))
     : [{title:'Workshop',icon:HardHat,items:staffPages}]
   const pages = [...(admin?[guide]:[]),requests,...groups.flatMap(group => group.items)]
-  const navSection=materialSections[activeSection]??activeSection
+  const navSection=activeSection==='attention'?'requests':materialSections[activeSection]??activeSection
   const current = groups.find(group => group.items.some(item => item.id === navSection))
   const navigation = current?.title === 'Materials & inventory' ? 'materials'
     : current?.title === 'Finance & operations' ? 'finance'
@@ -240,7 +269,7 @@ export default function DashboardLayout({
         <button type="button" aria-current={selected ? 'page' : undefined} onClick={event => go(item.id, sourceGroup, event.currentTarget)}
           className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-xl px-3 py-2 text-left text-[13px] font-medium leading-5">
           <Icon size={18} className={selected || quick ? 'shrink-0 text-[#f6f1ea]' : 'shrink-0 text-[#b9a9a0]'} />
-          {t(item.label)}
+          {t(item.label)}{item.id===requests.id && badge}
         </button>
         {item.id !== home.id && (
           <button title={pinText} aria-label={pinText} aria-pressed={pinned}
@@ -348,6 +377,11 @@ export default function DashboardLayout({
           </div>
 
           <div className="relative flex shrink-0 items-center gap-2 sm:gap-4">
+            {office && <button type="button" title={alertLabel} aria-label={alertLabel+' · '+(pending??'—')}
+              className="relative grid size-9 place-items-center rounded-lg text-(--brand-brown) hover:bg-(--brand-sand)"
+              onClick={()=>{if(activeSection==='attention')window.dispatchEvent(new Event('reload-attention'));else go('attention')}}>
+              <Bell size={19}/><span className="absolute -right-1 -top-1">{badge}</span>
+            </button>}
             <div className="relative flex min-h-10 items-center gap-2 rounded-xl border border-(--brand-line) bg-white px-2.5 text-sm font-medium text-(--brand-charcoal) hover:bg-stone-50 focus-within:ring-2 focus-within:ring-(--brand-brown) sm:px-3">
               <Languages aria-hidden size={17} className="text-(--brand-brown)" />
               <span aria-hidden className="hidden sm:inline">{language === 'si' ? 'සිංහල' : 'English'}</span>
