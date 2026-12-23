@@ -175,10 +175,10 @@ function RegisterRow({ notes, columns, children }: {
   )
 }
 
-export default function LabourManagement({ userRole,attendance:recordToday }: { userRole: string;attendance?:boolean }) {
+export default function LabourManagement({ userRole,attendance:recordToday,payroll }: { userRole: string;attendance?:boolean;payroll?:boolean }) {
   const { language, t } = useLanguage()
   const canManage = ['admin', 'manager'].includes(userRole.toLowerCase())
-  const [activeTab, setActiveTab] = useState<Tab>(recordToday?'attendance':'workers')
+  const [activeTab, setActiveTab] = useState<Tab>(recordToday?'attendance':payroll?'payroll':'workers')
   const [workers, setWorkers] = useState<Worker[]>([])
   const [attendance, setAttendance] = useState<Attendance[]>([])
   const [advances, setAdvances] = useState<Advance[]>([])

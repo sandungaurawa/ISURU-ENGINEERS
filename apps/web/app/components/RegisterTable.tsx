@@ -173,9 +173,9 @@ export function RegisterTr({ children, ...props }: ComponentProps<'tr'>) {
         const label = cell.props.children
         return (
           <th
-            {...cell.props}
-            {...{ 'data-col': id }}
             key={id}
+            {...cell.props}
+            data-col={id}
             scope="col"
             className={cell.props.className + ' register-heading'}
             style={{ width: widths[id], background: over === pos ? '#e2c8b8' : undefined }}
@@ -194,6 +194,7 @@ export function RegisterTr({ children, ...props }: ComponentProps<'tr'>) {
           >
             <button
               type="button"
+              key="move"
               draggable
               className="register-move"
               title={
@@ -222,6 +223,7 @@ export function RegisterTr({ children, ...props }: ComponentProps<'tr'>) {
             </button>
             <button
               type="button"
+              key="resize"
               className="register-resize"
               aria-label={(si ? 'පළල වෙනස් කරන්න ' : 'Resize ') + label}
               onKeyDown={(e) => {

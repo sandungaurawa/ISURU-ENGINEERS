@@ -6,6 +6,7 @@ import AdminUserDirectory from './components/AdminUserDirectory'
 import AdminAuditLog from './components/AdminAuditLog'
 import BankAccounts from './components/BankAccounts'
 import WorkshopMaterials from './components/WorkshopMaterials'
+import SectionSummary from './components/SectionSummary'
 import WorkshopDashboard from './components/WorkshopDashboard'
 import DashboardLayout from './components/DashboardLayout'
 import ProductsManagement from './components/ProductsManagement'
@@ -62,6 +63,10 @@ export default function Home() {
     (toolPage && !canUseTools(user?.role))
     ? 'dashboard' : requestedSection === 'stock-detail' ? 'inventory' : requestedSection
   const [registerSearch,setRegisterSearch]=useState('')
+  function openSummaryItem(section:string,code='',action=''){
+    setRegisterSearch(['jobs','quotations','invoices','customers'].includes(section)?code:'')
+    openMaterial(section,['inventory','material-receipts'].includes(section)?code:'',action)
+  }
 
   const [fullName, setFullName] = useState('')
   const [username, setUsername] = useState('')
@@ -440,7 +445,11 @@ export default function Home() {
         )}
         {office && activeSection === 'dashboard' && (
           <WorkshopDashboard name={user.full_name||user.username} role={user.role}
-            navigate={(section,code,action)=>{setRegisterSearch(['jobs','quotations','invoices'].includes(section)?code??'':'');openMaterial(section,section==='inventory'?code:'',action)}}/>
+            navigate={openSummaryItem}/>
+        )}
+
+        {office && ['materials-dashboard','finance-dashboard','customers-dashboard'].includes(activeSection) && (
+          <SectionSummary key={activeSection} kind={activeSection==='customers-dashboard'?'customers':activeSection==='materials-dashboard'?'materials':'finance'} admin={user.role==='admin'} go={openSummaryItem}/>
         )}
 
         {activeSection === 'audit-log' && user.role === 'admin' && <AdminAuditLog />}
@@ -479,7 +488,7 @@ export default function Home() {
         )}
 
         {activeSection === 'customers' && (
-          <CustomersManagement shortcut={shortcut} userRole={user.role} />
+          <CustomersManagement initialSearch={registerSearch} shortcut={shortcut} userRole={user.role} />
         )}
 
         {activeSection === 'quotations' && (
@@ -508,7 +517,7 @@ export default function Home() {
         )}
 
         {activeSection === 'labour' && (
-          <LabourManagement attendance={shortcut==="attendance"} userRole={user.role} />
+          <LabourManagement payroll={shortcut==='payroll'} attendance={shortcut==="attendance"} userRole={user.role} />
         )}
 
         {activeSection === 'reports' && (

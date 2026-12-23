@@ -1,6 +1,7 @@
 'use client'
 
 import SectionNavigation, { toolLinks } from './SectionNavigation'
+import ToolDashboard from './ToolDashboard'
 import ToolSticker from './ToolSticker'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import Image from 'next/image'
@@ -12,6 +13,7 @@ import {
   type Tool,
   type ToolData,
 } from '@/lib/tools'
+import ToolCategoryGuide, {CategoryPicture, CategoryDescription} from './ToolCategoryGuide'
 import { useLanguage } from '../i18n/language'
 
 const field =
@@ -341,6 +343,7 @@ export default function ToolManagement({ section, admin, navigate }: Props) {
           {tool.code} · {tool.name}
         </strong>{' '}
         {stamp(tool)}
+        {action==='issue'&&tool.next_service&&tool.next_service<=today&&<p className="mt-2 rounded-lg bg-amber-50 p-2 text-amber-900">{l('Check service before issuing','නිකුත් කිරීමට පෙර සේවාව පරීක්ෂා කරන්න')} · {displayDate(tool.next_service)}</p>}
         {checkedOut(tool) && (
           <p>
             {last(tool)?.holder} · {last(tool)?.event_date} → {last(tool)?.expected_return || '—'}
@@ -467,7 +470,10 @@ export default function ToolManagement({ section, admin, navigate }: Props) {
       {!data && !error && <p>{l('Loading tools…', 'උපකරණ ලබාගනිමින්…')}</p>}
       {data && (
         <>
-          {(section === 'tools' || section === 'tools-reports') && (
+          {section==='tools'&&<ToolDashboard data={data} today={today} last={last} label={s=>language==='si'?names[s]:s[0]+s.slice(1).toLowerCase().replaceAll('_',' ')} go={go}
+          details={a=>{go('tools-list',a);setSearch(a.code)}}
+          list={state=>{go('tools-list');setFilter(state)}}/>}
+          {section === 'tools-reports' && (
             <>
               <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                 {[null, ...toolStates].map((s) => (
@@ -582,11 +588,13 @@ export default function ToolManagement({ section, admin, navigate }: Props) {
               ) : (
                 <p>{l('An admin can add categories.', 'වර්ග එක් කළ හැක්කේ පරිපාලකයාටයි.')}</p>
               )}
-              {categories.map((c) => (
-                <p key={c.id} className="mt-3 border-t border-gray-100 pt-3">
-                  {c.name} · {tools.filter((a) => a.category_id === c.id).length}
-                </p>
-              ))}
+              <div className="mt-4 grid gap-3 md:grid-cols-2">
+                {categories.map(c=><div key={c.id} className="flex items-center gap-3 rounded-xl border border-(--brand-line) p-3">
+                  <CategoryPicture category={c}/>
+                  <div className="min-w-0 flex-1 wrap-anywhere"><strong>{c.name}</strong><CategoryDescription category={c}/></div>
+                  <span className="rounded-lg bg-(--brand-sand) px-3 py-1 font-semibold">{tools.filter(a=>a.category_id===c.id).length}</span>
+                </div>)}
+              </div>
             </div>
           )}
           {section === 'tools-register' &&
@@ -596,21 +604,7 @@ export default function ToolManagement({ section, admin, navigate }: Props) {
               </button>
             ) : (
               <form onSubmit={submit} className={panel + ' grid gap-4 sm:grid-cols-2'}>
-                <label>
-                  {l('Tool name', 'උපකරණයේ නම')} *
-                  <input className={field} name="name" required maxLength={120} />
-                </label>
-                <label>
-                  {l('Category', 'වර්ගය')} *
-                  <select className={field} name="category_id" required defaultValue="">
-                    <option value="">—</option>
-                    {categories.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                <ToolCategoryGuide categories={categories} field={field}/>
                 <label>
                   {l('Photo', 'ඡායාරූපය')}
                   <input

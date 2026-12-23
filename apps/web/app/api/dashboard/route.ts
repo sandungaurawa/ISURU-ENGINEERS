@@ -1,3 +1,4 @@
+import { customerSummary, materialSummary, financeSummary } from '@/lib/sectionSummary'
 import { activity } from '@/lib/dashboardActivity'
 import { connection, NextResponse } from 'next/server'
 import { getCurrentUser } from '@/lib/auth/session'
@@ -100,6 +101,13 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
+    const section = new URL(request.url).searchParams.get('section')
+    if (section === 'materials' || section === 'finance' || section === 'customers') {
+      if (!['admin','manager'].includes(user.role)) return NextResponse.json({error:'Access denied'}, {status:403})
+      const admin = user.role === 'admin'
+      const summary = section === 'customers' ? await customerSummary() : section === 'materials' ? await materialSummary(admin) : await financeSummary(admin)
+      return NextResponse.json(summary, {headers:{'Cache-Control':'private, no-store'}})
+    }
     if (new URL(request.url).searchParams.get('activity') === '1') {
       return NextResponse.json(await activity(user.role === 'admin'), {
         headers: { 'Cache-Control': 'private, no-store' },

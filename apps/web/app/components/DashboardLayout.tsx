@@ -34,6 +34,7 @@ const menuItems = [
     title: 'Customers & jobs',
     icon: BriefcaseBusiness,
     items: [
+      { id: 'customers-dashboard', label: 'Customers & jobs dashboard', icon: LayoutDashboard },
       { id: 'customers', label: 'Customers', icon: Users },
       { id: 'quotations', label: 'Quotations', icon: FileText },
       { id: 'jobs', label: 'Jobs / Projects', icon: BriefcaseBusiness },
@@ -44,6 +45,7 @@ const menuItems = [
     title: 'Materials & inventory',
     icon: Warehouse,
     items: [
+      {id:'materials-dashboard',label:'Inventory dashboard',icon:LayoutDashboard},
       {id:'inventory',label:'My Stock',icon:Boxes},
       {id:'material-receipts',label:'Add Stock',icon:PackagePlus},
       {id:'use-materials',label:'Use Materials',icon:Scissors},
@@ -61,6 +63,7 @@ const menuItems = [
     title: 'Finance & operations',
     icon: CircleDollarSign,
     items: [
+      {id:'finance-dashboard',label:'Finance dashboard',icon:LayoutDashboard},
       { id: 'labour', label: 'Labour & Workers', icon: HardHat },
       { id: 'expenses', label: 'Expenses', icon: Wallet },
       { id: 'invoices', label: 'Invoices & Payments', icon: Receipt },

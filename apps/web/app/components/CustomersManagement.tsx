@@ -53,12 +53,12 @@ const inputClass =
 
 const labelClass = 'mb-1.5 block text-sm font-medium text-gray-700'
 
-export default function CustomersManagement({ userRole,shortcut }: { userRole: string; shortcut?: string }) {
+export default function CustomersManagement({ userRole,shortcut,initialSearch='' }: { userRole: string; shortcut?: string;initialSearch?:string }) {
   const { t, language } = useLanguage()
   const si = language === 'si'
   const canManage = ['admin', 'manager'].includes(userRole.toLowerCase())
   const [customers, setCustomers] = useState<Customer[]>([])
-  const [search, setSearch] = useState('')
+  const [search, setSearch] = useState(initialSearch)
   const [showInactive, setShowInactive] = useState(false)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
