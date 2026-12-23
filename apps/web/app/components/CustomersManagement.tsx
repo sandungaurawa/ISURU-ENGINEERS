@@ -1,5 +1,6 @@
 'use client'
 
+import RegisterTable, { RegisterTr } from './RegisterTable'
 import RegisterHeader from './RegisterHeader'
 import { Building2, UserRound, Phone, Mail, Pencil, Power } from 'lucide-react'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
@@ -298,21 +299,20 @@ export default function CustomersManagement({ userRole }: { userRole: string }) 
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] text-left text-sm">
+            <RegisterTable name="customers" className="w-full min-w-[760px] text-left text-sm">
               <thead className="bg-gray-50 text-xs uppercase text-gray-500">
-                <tr>
+                <RegisterTr>
                   <th className="px-5 py-3">{t('Customer')}</th>
                   <th className="px-5 py-3">{t('Type')}</th>
                   <th className="px-5 py-3">{t('Phone')}</th>
                   <th className="px-5 py-3">{t('Email')}</th>
                   <th className="px-5 py-3">{t('Status')}</th>
                   {canManage && <th className="px-5 py-3 text-right">{t('Actions')}</th>}
-                </tr>
+                </RegisterTr>
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {customers.map((customer) => (
-                  <tr key={customer.id} className="hover:bg-gray-50">
+                  <RegisterTr key={customer.id} className="hover:bg-gray-50">
                     <td className="px-5 py-4">
                       <div className="flex items-center gap-3">
                         <span className="rounded-full bg-(--brand-sand) p-2 text-(--brand-brown)">
@@ -416,11 +416,10 @@ export default function CustomersManagement({ userRole }: { userRole: string }) 
                         </div>
                       </td>
                     )}
-                  </tr>
+                  </RegisterTr>
                 ))}
               </tbody>
-            </table>
-          </div>
+            </RegisterTable>
         )}
       </section>
 

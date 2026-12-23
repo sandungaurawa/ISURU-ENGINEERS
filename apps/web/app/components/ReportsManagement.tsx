@@ -1,5 +1,6 @@
 'use client'
 
+import RegisterTable, { RegisterTr } from './RegisterTable'
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import {
   CalendarDays,
@@ -350,19 +351,19 @@ export default function ReportsManagement({ userRole }: { userRole: string }) {
                       {si ? 'මාසික විස්තර' : 'Monthly figures'}
                     </summary>
                     <div className="overflow-x-auto">
-                      <table className="w-full min-w-[850px] text-left text-sm">
+                      <RegisterTable name="months" className="w-full min-w-[850px] text-left text-sm">
                         <thead className="bg-(--brand-sand) text-xs uppercase text-stone-700">
-                          <tr>
+                          <RegisterTr>
                             <th className="px-5 py-3">{t('Month')}</th>
                             <th className="px-5 py-3">{t('Invoiced')}</th>
                             <th className="px-5 py-3">{t('Expenses incurred')}</th>
                             <th className="px-5 py-3">{t('Material consumed')}</th>
                             <th className="px-5 py-3">{t('Payroll earned')}</th>
-                          </tr>
+                          </RegisterTr>
                         </thead>
                         <tbody className="divide-y divide-gray-100">
                           {report.monthly_activity.map((month) => (
-                            <tr key={month.month}>
+                            <RegisterTr key={month.month}>
                               <td className="px-5 py-4 font-medium text-gray-900">
                                 {new Intl.DateTimeFormat(locale, {
                                   month: 'long',
@@ -373,10 +374,10 @@ export default function ReportsManagement({ userRole }: { userRole: string }) {
                               <td className="px-5 py-4">{formatLkr(month.expenses)}</td>
                               <td className="px-5 py-4">{formatLkr(month.material_cost)}</td>
                               <td className="px-5 py-4">{formatLkr(month.labour_earned)}</td>
-                            </tr>
+                            </RegisterTr>
                           ))}
                         </tbody>
-                      </table>
+                      </RegisterTable>
                     </div>
                   </details>
                 </>
@@ -390,11 +391,11 @@ export default function ReportsManagement({ userRole }: { userRole: string }) {
                 headers={['Category', 'Transactions', 'Amount (LKR)']}
               >
                 {report.expenses.by_category.map((entry) => (
-                  <tr key={entry.category}>
+                  <RegisterTr key={entry.category}>
                     <td className="px-5 py-3">{t(entry.category)}</td>
                     <td className="px-5 py-3">{entry.count}</td>
                     <td className="px-5 py-3 font-medium">{formatLkr(entry.amount)}</td>
-                  </tr>
+                  </RegisterTr>
                 ))}
               </ReportTable>
 
@@ -404,11 +405,11 @@ export default function ReportsManagement({ userRole }: { userRole: string }) {
                 headers={['Status', 'Jobs', 'Estimated value (LKR)']}
               >
                 {report.jobs_by_status.map((entry) => (
-                  <tr key={entry.status}>
+                  <RegisterTr key={entry.status}>
                     <td className="px-5 py-3">{t(entry.status)}</td>
                     <td className="px-5 py-3">{entry.count}</td>
                     <td className="px-5 py-3 font-medium">{formatLkr(entry.estimated_amount)}</td>
-                  </tr>
+                  </RegisterTr>
                 ))}
               </ReportTable>
 
@@ -418,11 +419,11 @@ export default function ReportsManagement({ userRole }: { userRole: string }) {
                 headers={['Material', 'Quantity', 'Cost (LKR)']}
               >
                 {report.materials.top_consumed.map((entry) => (
-                  <tr key={entry.product_id}>
+                  <RegisterTr key={entry.product_id}>
                     <td className="px-5 py-3">{entry.name}</td>
                     <td className="px-5 py-3">{formatNumber(entry.quantity, 3)}</td>
                     <td className="px-5 py-3 font-medium">{formatLkr(entry.cost)}</td>
-                  </tr>
+                  </RegisterTr>
                 ))}
               </ReportTable>
 
@@ -502,18 +503,18 @@ function ReportTable({
         <p className="p-8 text-center text-sm text-gray-500">{t(empty)}</p>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
+          <RegisterTable name={title} className="w-full text-left text-sm">
             <thead className="bg-(--brand-sand) text-xs uppercase text-stone-700">
-              <tr>
+              <RegisterTr>
                 {headers.map((header) => (
                   <th key={header} className="px-5 py-3">
                     {t(header)}
                   </th>
                 ))}
-              </tr>
+              </RegisterTr>
             </thead>
             <tbody className="divide-y divide-gray-100">{children}</tbody>
-          </table>
+          </RegisterTable>
         </div>
       )}
     </section>

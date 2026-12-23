@@ -119,6 +119,7 @@ export default function JobsManagement({
     day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Colombo',
   })
   const [advanceJob, setAdvanceJob] = useState<string | null>(null)
+  const [drawingFirst,setDrawingFirst]=useState(false)
   const [selected, setSelected] = useState<Job | null>(null)
   const canManage = ['admin', 'manager'].includes(userRole.toLowerCase())
   const [jobs, setJobs] = useState<Job[]>([])
@@ -303,7 +304,7 @@ export default function JobsManagement({
 
   return (
     <div className="space-y-6">
-      {canManage && selected && <JobDetails job={selected} close={() => setSelected(null)} />}
+      {canManage && selected && <JobDetails drawingFirst={drawingFirst} job={selected} close={() => setSelected(null)} />}
       {advanceJob !== null && <CustomerAdvances initialJob={advanceJob} close={() => setAdvanceJob(null)} />}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
@@ -436,9 +437,10 @@ export default function JobsManagement({
                   </dl>
                   {canManage && (
                     <div data-actions="" className="flex flex-wrap gap-2 border-t border-(--brand-sand) pt-3 text-(--brand-brown)">
-                      <button type="button" className="next-action" aria-haspopup="dialog" onClick={() => setSelected(job)}>
+                      <button type="button" className="next-action" aria-haspopup="dialog" onClick={() => {setDrawingFirst(false);setSelected(job)}}>
                         {t('Job details')} <ArrowRight size={15} />
                       </button>
+                      <button type="button" aria-haspopup="dialog" className="cursor-pointer hover:underline" onClick={()=>{setDrawingFirst(true);setSelected(job)}}>{si?"සැලැස්ම බලන්න":"View drawing"}</button>
                       <button type="button" onClick={() => setAdvanceJob(job.id)}>
                         <Wallet size={15} />{t('Customer advances')}
                       </button>

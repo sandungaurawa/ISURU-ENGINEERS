@@ -1,6 +1,7 @@
 
 'use client'
 
+import RegisterTable, { RegisterTr } from './RegisterTable'
 import { useCallback, useEffect, useState } from 'react'
 
 type Supplier = {
@@ -316,9 +317,9 @@ export default function SuppliersManagement({
           </div>
         ) : (
           <div className="work-directory finance-register overflow-x-auto">
-            <table className="w-full min-w-[750px] text-left text-sm">
+            <RegisterTable name="suppliers" className="w-full min-w-[750px] text-left text-sm">
               <thead className="bg-gray-50 text-xs uppercase text-gray-500">
-                <tr>
+                <RegisterTr>
                   <th className="px-5 py-3">Supplier</th>
                   <th className="px-5 py-3">Contact Person</th>
                   <th className="px-5 py-3">Phone</th>
@@ -327,12 +328,12 @@ export default function SuppliersManagement({
                   {canManage && (
                     <th className="px-5 py-3 text-right">Actions</th>
                   )}
-                </tr>
+                </RegisterTr>
               </thead>
 
               <tbody className="divide-y divide-gray-100">
                 {suppliers.map((supplier) => (
-                  <tr key={supplier.id} className="hover:bg-gray-50">
+                  <RegisterTr key={supplier.id} className="hover:bg-gray-50">
                     <td className="px-5 py-4">
                       <p className="font-semibold text-gray-900">
                         {supplier.name}
@@ -389,10 +390,10 @@ export default function SuppliersManagement({
                         </div>
                       </td>
                     )}
-                  </tr>
+                  </RegisterTr>
                 ))}
               </tbody>
-            </table>
+            </RegisterTable>
           </div>
         )}
       </div>

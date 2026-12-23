@@ -1,5 +1,6 @@
 'use client'
 
+import RegisterTable, { RegisterTr } from './RegisterTable'
 import { canAccessExpenses } from '@/lib/expenseAccess'
 
 import { PaymentFields, type PaymentDetails, type BankSummary } from './BankAccounts'
@@ -263,9 +264,9 @@ export default function ExpensesManagement({ userRole }: { userRole: string }) {
           <p className="p-8 text-center text-sm text-gray-500">{t('No expenses have been recorded yet.')}</p>
         ) : (
           <div className="work-directory finance-register overflow-x-auto">
-            <table className="w-full min-w-[1050px] text-left text-sm">
+            <RegisterTable name="expenses" className="w-full min-w-[1050px] text-left text-sm">
               <thead className="bg-gray-50 text-xs uppercase text-gray-500">
-                <tr>
+                <RegisterTr>
                   <th className="px-5 py-3">{t('Expense')}</th>
                   <th className="px-5 py-3">{t('Category')}</th>
                   <th className="px-5 py-3">{t('Date')}</th>
@@ -273,13 +274,13 @@ export default function ExpensesManagement({ userRole }: { userRole: string }) {
                   <th className="px-5 py-3">{t('Amount (LKR)')}</th>
                   <th className="px-5 py-3">{t('Payment status')}</th>
                   {canManage && <th className="px-5 py-3 text-right">{t('Actions')}</th>}
-                </tr>
+                </RegisterTr>
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {visibleRows.map((expense) => {
                   const outstanding = Number(expense.amount) - Number(expense.paid_amount)
                   return (
-                    <tr key={expense.id}>
+                    <RegisterTr key={expense.id}>
                       <td className="px-5 py-4">
                         <p className="font-semibold text-gray-900">{expense.expense_number}</p>
                         <p className="mt-1 text-gray-500">{expense.description}</p>
@@ -332,11 +333,11 @@ export default function ExpensesManagement({ userRole }: { userRole: string }) {
                           )}
                         </td>
                       )}
-                    </tr>
+                    </RegisterTr>
                   )
                 })}
               </tbody>
-            </table>
+            </RegisterTable>
           </div>
         )}
       </section>

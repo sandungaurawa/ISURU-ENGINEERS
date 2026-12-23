@@ -170,6 +170,57 @@ body {
   }
 
 .workshop-register { container-type: inline-size; }
+.register-viewport { container-type: inline-size; }
+.register-controls {
+  display:flex; align-items:center; gap:.5rem; flex-wrap:wrap;
+  font-size:.75rem; color:#625b55; padding:.55rem .85rem;
+  border-block:1px solid var(--brand-sand);
+}
+.register-controls button {
+  display:inline-flex; align-items:center; justify-content:center; gap:.35rem;
+  min-width:2.1rem; height:2.1rem; padding-inline:.55rem; font-weight:600;
+  border:1px solid var(--brand-line); border-radius:.5rem;
+  color:var(--brand-brown); cursor:pointer;
+}
+.register-controls button:disabled { opacity:.4; }
+.register-controls button:hover { background:var(--brand-sand); }
+.register-controls button[aria-pressed=true] { background:var(--brand-brown); color:white; }
+.register-heading { position:relative; overflow-wrap:anywhere; }
+.register-move {
+  display:inline-flex; align-items:center; gap:.2rem; cursor:grab; user-select:none;
+  text-transform:inherit; text-align:left; max-width:100%;
+}
+.register-move svg { color:var(--brand-brown); opacity:.65; }
+.register-move:hover { color:var(--brand-brown); }
+.register-resize {
+  position:absolute; right:0; top:0; height:100%; width:12px; cursor:col-resize;
+  touch-action:none; user-select:none;
+}
+.register-resize::before {
+  content:''; display:block; margin:auto; width:2px; height:50%;
+  background:#bbab9d; border-radius:2px;
+}
+.register-resize:is(:hover,:focus-visible,:active)::before { background:var(--brand-brown); height:100%; }
+.register-viewport table[style*="fixed"] :is(td, th) {
+  white-space:normal; overflow-wrap:anywhere;
+}
+.register-viewport table[style*="fixed"] td[data-actions] > div { flex-wrap:wrap; }
+.customer-grid .register-link { max-width: 100%; }
+@container (width < 480px) {
+  .customer-grid td[data-label] { grid-template-columns: minmax(0, 1fr); }
+  .customer-grid td[data-label] > * { grid-column: 1; }
+}
+.customer-grid td[data-col="4"] span { display: inline-block; white-space: nowrap; }
+@container (width >= 980px) {
+  .customer-grid :is(td, th) { padding-inline: clamp(10px, 1.1cqi, 18px); }
+  .customer-grid :is(td, th):is([data-col="1"], [data-col="2"], [data-col="4"], [data-col="5"]) {
+    width: 1%;
+    white-space: nowrap;
+    overflow-wrap: normal;
+  }
+  .customer-grid td[data-col="3"] { width: 24%; }
+  .customer-grid td[data-actions] > div { flex-wrap: nowrap; }
+}
 .register-link, .workshop-register [data-actions] button {
   display: inline-flex;
   align-items: center;

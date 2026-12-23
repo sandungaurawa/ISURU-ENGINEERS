@@ -135,15 +135,18 @@ function formatLkr(value: number) {
 }
 
 function Measurements({
+  values, setValues,
   description,
   change,
   si,
 }: {
+  values: string[]
+  setValues: (values: string[]) => void
   description: string
   change: (value: string) => void
   si: boolean
 }) {
-  const [values, setValues] = useState<string[]>(Array(6).fill(''))
+
   const axes = ['Width', 'Height', 'Depth']
   const valid = values.every(
     (v, i) => !v || (Number(v) >= 0 && (i % 2 ? Number(v) < 12 : Number.isInteger(Number(v)))),
@@ -219,9 +222,11 @@ function Measurements({
 }
 
 export default function QuotationsManagement({
+  userId,
   userRole,
   onNavigate,
 }: {
+  userId: string
   userRole: string
   onNavigate: (section: string) => void
 }) {
@@ -455,7 +460,7 @@ export default function QuotationsManagement({
     }
   }, [printQuotation])
 
-  const [revision, setRevision] = useState<Quotation | null>(null)
+  const [revision, setRevision] = useState<Pick<Quotation, 'id' | 'quotation_number'> | null>(null)
   const [summary, setSummary] = useState(false)
   const [costs, setCosts] = useState<Costs | null>(null)
   async function revise(q: Quotation) {
@@ -498,7 +503,73 @@ export default function QuotationsManagement({
       setPrinting(false)
     }
   }
+  const key = 'quotation:v1:' + userId
+  const [values, setValues] = useState<string[]>(Array(6).fill(''))
+  const [restored, setRestored] = useState(false)
+  const [storageFailed, setStorageFailed] = useState(false)
+
+  useEffect(() => {
+    if (!canManage) return
+    const timer = window.setTimeout(() => {
+      try {
+        const raw = sessionStorage.getItem(key)
+        if (!raw) return
+        const draft = JSON.parse(raw)
+        if (!draft.choice || !Array.isArray(draft.lines) || !Array.isArray(draft.values)) return
+        setTitle(draft.title)
+        setChoice(draft.choice)
+        setJobTypeId(draft.jobTypeId)
+        setDescription(draft.description)
+        setValidUntil(draft.validUntil)
+        setDiscount(draft.discount)
+        setNotes(draft.notes)
+        setLines(draft.lines)
+        setSketch(draft.sketch)
+        setCosts(draft.costs)
+        setRevision(draft.revision)
+        setValues(draft.values)
+        setRestored(true)
+        setModalOpen(true)
+      } catch { setStorageFailed(true) }
+    }, 0)
+    return () => window.clearTimeout(timer)
+  }, [key, canManage])
+
+  useEffect(() => {
+    if (!modalOpen || !canManage) return
+    try {
+      sessionStorage.setItem(key, JSON.stringify({
+        title, choice, jobTypeId, description, validUntil, discount, notes, lines, sketch, costs, values,
+        revision: revision && { id: revision.id, quotation_number: revision.quotation_number },
+      }))
+      queueMicrotask(() => setStorageFailed(false))
+    } catch { queueMicrotask(() => setStorageFailed(true)) }
+  }, [key, canManage, modalOpen, title, choice, jobTypeId, description, validUntil, discount, notes, lines, sketch, costs, values, revision])
+
+  useEffect(() => {
+    if (!modalOpen || !(storageFailed || processing || saving || registering)) return
+    function warn(event: BeforeUnloadEvent) {
+      event.preventDefault()
+      event.returnValue = true
+    }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [modalOpen, storageFailed, processing, saving, registering])
+
+  function clearDraft() {
+    try { sessionStorage.removeItem(key) } catch { /* Storage disabled */ }
+    setRestored(false)
+    setModalOpen(false)
+  }
+
+  function discard() {
+    if (!window.confirm(si ? 'සුරැකී නැති මිල ගණන ඉවත් කරන්නද?' : 'Discard this unsaved quotation?')) return
+    clearDraft()
+    resetForm()
+  }
+
   function resetForm() {
+    setValues(Array(6).fill(''))
     setCosts(null)
     setRevision(null)
     setSketch(null)
@@ -552,7 +623,7 @@ export default function QuotationsManagement({
       setStatusFilter('')
       setSearch('')
       setSuccess(t('Quotation created successfully.'))
-      setModalOpen(false)
+      clearDraft()
       resetForm()
       await loadData()
     } catch (saveError) {
@@ -729,7 +800,7 @@ export default function QuotationsManagement({
                         <button
                           type="button"
                           disabled={printing || !!printQuotation}
-                          className="mt-2 font-semibold text-(--brand-brown) underline"
+                          className="mt-2 inline-flex min-h-9 cursor-pointer items-center rounded-lg border border-(--brand-line) px-3 text-sm font-semibold text-(--brand-brown) transition-colors enabled:hover:border-(--brand-brown) enabled:hover:bg-(--brand-brown) enabled:hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--brand-brown) disabled:cursor-wait disabled:opacity-60"
                           onClick={() => void openDocument(quote, null, true)}
                         >
                           {si ? 'කටු සටහන බලන්න' : 'View drawing'}
@@ -1107,7 +1178,7 @@ export default function QuotationsManagement({
               <button
                 type="button"
                 disabled={saving || processing || registering}
-                onClick={() => setModalOpen(false)}
+                onClick={discard}
                 aria-label={t('Close')}
                 className="text-2xl text-gray-400 hover:text-gray-700"
               >
@@ -1115,6 +1186,12 @@ export default function QuotationsManagement({
               </button>
             </div>
             <form onSubmit={createQuotation} className="space-y-5 px-4 pt-5 sm:px-6">
+              <p role="status" className={'rounded-lg px-3 py-2 text-xs ' + (storageFailed ? 'bg-amber-50 text-amber-900' : 'bg-stone-50 text-stone-700')}>
+                {storageFailed
+                  ? si ? 'තාවකාලිකව සුරැකීමට නොහැක. Refresh කිරීමට පෙර සුරකින්න.' : 'Draft backup unavailable. Save before refreshing.'
+                  : (restored ? (si ? 'පෙර සටහන නැවත ලබා ගත්තා. ' : 'Draft restored. ') : '') +
+                    (si ? 'මෙම tab එක තුළ පමණක් තාවකාලිකව සුරැකේ. අවසන් වූ පසු Save quotation ඔබන්න.' : 'Backed up in this tab only. Select Save quotation to register it.')}
+              </p>
               {!jobTypes.length && (
                 <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
                   <p>{t('Add an active job type to create a quotation.')}</p>
@@ -1191,7 +1268,7 @@ export default function QuotationsManagement({
               </div>
 
               <p className="text-xs text-stone-600">{si ? 'වැඩයක් බවට පත් කළ පසු නම, විස්තරය හා සැලැස්ම සේවකයන්ට පෙනේ. මිල ගණන් ඒවාට ඇතුළත් නොකරන්න.' : 'Staff can see the job title, description and drawing after conversion. Keep prices and private details out of these fields.'}</p>
-              <Measurements si={si} description={description} change={setDescription} />
+              <Measurements values={values} setValues={setValues} si={si} description={description} change={setDescription} />
               <QuotationSketch
                 sketch={sketch}
                 change={setSketch}
@@ -1560,7 +1637,7 @@ export default function QuotationsManagement({
                 )}
                 <button
                   type="button"
-                  onClick={() => setModalOpen(false)}
+                  onClick={discard}
                   disabled={saving || processing || registering}
                   className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700"
                 >

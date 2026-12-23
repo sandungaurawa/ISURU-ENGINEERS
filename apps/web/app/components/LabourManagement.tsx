@@ -1,5 +1,6 @@
 'use client'
 
+import RegisterTable, { RegisterTr } from './RegisterTable'
 import { PaymentFields, type PaymentDetails, type BankSummary } from './BankAccounts'
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
@@ -159,7 +160,7 @@ function RegisterRow({ notes, columns, children }: {
   const note = notes?.trim()
   return (
     <>
-      <tr>{children}</tr>
+      <RegisterTr>{children}</RegisterTr>
       {note && (
         <tr className="border-t-0">
           <td colSpan={columns} className="px-5 pb-4">
@@ -457,10 +458,10 @@ export default function LabourManagement({ userRole }: { userRole: string }) {
             <p className="p-8 text-center text-sm text-gray-500">{t('No workers have been recorded yet.')}</p>
           ) : (
             <div className="work-directory finance-register overflow-x-auto">
-              <table className="w-full min-w-[800px] text-left text-sm">
-                <thead className="bg-gray-50 text-xs uppercase text-gray-500"><tr>
+              <RegisterTable name="workers" className="w-full min-w-[800px] text-left text-sm">
+                <thead className="bg-gray-50 text-xs uppercase text-gray-500"><RegisterTr>
                   <th className="px-5 py-3">{t('Worker')}</th><th className="px-5 py-3">{t('Phone')}</th><th className="px-5 py-3">{t('Daily wage (LKR)')}</th><th className="px-5 py-3">{t('Status')}</th><th className="px-5 py-3 text-right">{t('Actions')}</th>
-                </tr></thead>
+                </RegisterTr></thead>
                 <tbody className="divide-y divide-gray-100">
                   {workers.map((worker) => (
                     <RegisterRow key={worker.id} notes={worker.notes} columns={5}>
@@ -472,7 +473,7 @@ export default function LabourManagement({ userRole }: { userRole: string }) {
                     </RegisterRow>
                   ))}
                 </tbody>
-              </table>
+              </RegisterTable>
             </div>
           )}
         </section>
@@ -480,8 +481,8 @@ export default function LabourManagement({ userRole }: { userRole: string }) {
         <section className="overflow-hidden rounded-xl border border-(--brand-line) bg-white">
           <div className="border-b border-(--brand-line) px-5 py-4"><h2 className="font-semibold text-gray-900">{t('Attendance register')} <span className="ml-2 text-sm font-normal text-gray-500">{attendance.length}</span></h2></div>
           {!attendance.length ? <p className="p-8 text-center text-sm text-gray-500">{t('No attendance has been recorded yet.')}</p> : (
-            <div className="work-directory finance-register overflow-x-auto"><table className="w-full min-w-[850px] text-left text-sm">
-              <thead className="bg-gray-50 text-xs uppercase text-gray-500"><tr><th className="px-5 py-3">{t('Date')}</th><th className="px-5 py-3">{t('Worker')}</th><th className="px-5 py-3">{t('Workshop job')}</th><th className="px-5 py-3">{t('Paid days')}</th><th className="px-5 py-3">{t('Daily wage (LKR)')}</th><th className="px-5 py-3">{t('Earned (LKR)')}</th>{canManage && <th className="px-5 py-3 text-right">{t('Actions')}</th>}</tr></thead>
+            <div className="work-directory finance-register overflow-x-auto"><RegisterTable name="attendance" className="w-full min-w-[850px] text-left text-sm">
+              <thead className="bg-gray-50 text-xs uppercase text-gray-500"><RegisterTr><th className="px-5 py-3">{t('Date')}</th><th className="px-5 py-3">{t('Worker')}</th><th className="px-5 py-3">{t('Workshop job')}</th><th className="px-5 py-3">{t('Paid days')}</th><th className="px-5 py-3">{t('Daily wage (LKR)')}</th><th className="px-5 py-3">{t('Earned (LKR)')}</th>{canManage && <th className="px-5 py-3 text-right">{t('Actions')}</th>}</RegisterTr></thead>
               <tbody className="divide-y divide-gray-100">{attendance.map((entry) => (
                   <RegisterRow key={entry.id} notes={entry.notes} columns={canManage ? 7 : 6}>
                     <td className="px-5 py-4 text-gray-600">{new Intl.DateTimeFormat(language === 'si' ? 'si-LK' : 'en-LK').format(new Date(`${entry.work_date}T00:00:00`))}</td>
@@ -493,15 +494,15 @@ export default function LabourManagement({ userRole }: { userRole: string }) {
                     {canManage && <td data-actions className="px-5 py-4 text-right">{!payrolls.some((run) => run.period_start === `${entry.work_date.slice(0, 7)}-01`) && <button type="button" onClick={() => openAttendanceForm(entry)} className="text-xs font-medium text-(--brand-brown) hover:underline">{t('Edit')}</button>}</td>}
                   </RegisterRow>
               ))}</tbody>
-            </table></div>
+            </RegisterTable></div>
           )}
         </section>
       ) : activeTab === 'advances' ? (
         <section className="overflow-hidden rounded-xl border border-(--brand-line) bg-white">
           <div className="border-b border-(--brand-line) px-5 py-4"><h2 className="font-semibold text-gray-900">{t('Worker advances')} <span className="ml-2 text-sm font-normal text-gray-500">{advances.length}</span></h2></div>
           {!advances.length ? <p className="p-8 text-center text-sm text-gray-500">{t('No worker advances have been recorded yet.')}</p> : (
-            <div className="work-directory finance-register overflow-x-auto"><table className="w-full min-w-[800px] text-left text-sm">
-              <thead className="bg-gray-50 text-xs uppercase text-gray-500"><tr><th className="px-5 py-3">{t('Date')}</th><th className="px-5 py-3">{t('Worker')}</th><th className="px-5 py-3">{t('Amount (LKR)')}</th><th className="px-5 py-3">{t('Allocated (LKR)')}</th><th className="px-5 py-3">{t('Remaining (LKR)')}</th><th className="px-5 py-3">{t('Payment method')}</th></tr></thead>
+            <div className="work-directory finance-register overflow-x-auto"><RegisterTable name="advances" className="w-full min-w-[800px] text-left text-sm">
+              <thead className="bg-gray-50 text-xs uppercase text-gray-500"><RegisterTr><th className="px-5 py-3">{t('Date')}</th><th className="px-5 py-3">{t('Worker')}</th><th className="px-5 py-3">{t('Amount (LKR)')}</th><th className="px-5 py-3">{t('Allocated (LKR)')}</th><th className="px-5 py-3">{t('Remaining (LKR)')}</th><th className="px-5 py-3">{t('Payment method')}</th></RegisterTr></thead>
               <tbody className="divide-y divide-gray-100">{advances.map((advance) => {
                 const allocated = allocatedByAdvance.get(advance.id) ?? 0
                 return (
@@ -515,7 +516,7 @@ export default function LabourManagement({ userRole }: { userRole: string }) {
                   </RegisterRow>
                 )
               })}</tbody>
-            </table></div>
+            </RegisterTable></div>
           )}
         </section>
       ) : (
@@ -526,20 +527,20 @@ export default function LabourManagement({ userRole }: { userRole: string }) {
                 <div><h2 className="font-semibold text-gray-900">{new Intl.DateTimeFormat(language === 'si' ? 'si-LK' : 'en-LK', { month: 'long', year: 'numeric' }).format(new Date(`${run.period_start}T00:00:00`))}</h2><p className="mt-1 text-xs text-gray-500">{t('Gross')}: {formatLkr(Number(run.gross_total))} · {t('Advances')}: {formatLkr(Number(run.advances_total))} · {t('Net payable')}: {formatLkr(Number(run.net_total))} · {t('Paid')}: {formatLkr(Number(run.paid_total))}</p></div>
                 <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-medium text-(--brand-brown)">{t(run.status)}</span>
               </div>
-              <div className="work-directory finance-register overflow-x-auto"><table className="w-full min-w-[950px] text-left text-sm">
-                <thead className="bg-gray-50 text-xs uppercase text-gray-500"><tr><th className="px-5 py-3">{t('Worker')}</th><th className="px-5 py-3">{t('Paid days')}</th><th className="px-5 py-3">{t('Gross (LKR)')}</th><th className="px-5 py-3">{t('Advance deduction')}</th><th className="px-5 py-3">{t('Net payable')}</th><th className="px-5 py-3">{t('Paid')}</th><th className="px-5 py-3">{t('Status')}</th><th className="px-5 py-3 text-right">{t('Actions')}</th></tr></thead>
+              <div className="work-directory finance-register overflow-x-auto"><RegisterTable name="payroll" className="w-full min-w-[950px] text-left text-sm">
+                <thead className="bg-gray-50 text-xs uppercase text-gray-500"><RegisterTr><th className="px-5 py-3">{t('Worker')}</th><th className="px-5 py-3">{t('Paid days')}</th><th className="px-5 py-3">{t('Gross (LKR)')}</th><th className="px-5 py-3">{t('Advance deduction')}</th><th className="px-5 py-3">{t('Net payable')}</th><th className="px-5 py-3">{t('Paid')}</th><th className="px-5 py-3">{t('Status')}</th><th className="px-5 py-3 text-right">{t('Actions')}</th></RegisterTr></thead>
                 <tbody className="divide-y divide-gray-100">{run.payroll_lines.map((line) => {
                   const due = Number(line.net_amount) - Number(line.paid_amount)
-                  return <tr key={line.id}>
+                  return <RegisterTr key={line.id}>
                     <td className="px-5 py-4"><p className="font-medium text-gray-900">{line.workshop_workers?.full_name ?? '—'}</p><p className="text-xs text-gray-500">{line.workshop_workers?.worker_code}</p>{line.payroll_payments.length > 0 && <details className="mt-1 text-xs text-gray-500"><summary className="cursor-pointer">{t('Payment history')} ({line.payroll_payments.length})</summary><ul className="mt-1">{line.payroll_payments.map((entry) => <li key={entry.id}>{entry.payment_date} · {t(entry.payment_method)}{entry.bank && ` - ${entry.bank.bank_name} ****${entry.bank.last_four}`} · {formatLkr(Number(entry.amount))}</li>)}</ul></details>}</td>
                     <td data-label={t('Paid days')} className="px-5 py-4">{Number(line.paid_days).toFixed(1)}</td><td data-label={t('Gross (LKR)')} className="px-5 py-4">{formatLkr(Number(line.gross_amount))}</td><td data-label={t('Advance deduction')} className="px-5 py-4">{formatLkr(Number(line.advance_amount))}</td><td data-label={t('Net payable')} className="px-5 py-4 font-medium">{formatLkr(Number(line.net_amount))}</td><td data-label={t('Paid')} className="px-5 py-4">{formatLkr(Number(line.paid_amount))}</td><td data-label={t('Status')} className="px-5 py-4">{t(line.payment_status)}</td>
                     <td data-actions className="px-5 py-4 text-right">{userRole === 'admin' && due > 0 && <button type="button" onClick={() => {
                       setPaymentForm({ ...blankPayment, amount: due.toFixed(2), payment_date: today() })
                       setPaymentLine(line)
                     }} className="text-xs font-medium text-(--brand-brown) hover:underline">{t('Record payment')}</button>}</td>
-                  </tr>
+                  </RegisterTr>
                 })}</tbody>
-              </table></div>
+              </RegisterTable></div>
             </article>
           ))}
         </section>

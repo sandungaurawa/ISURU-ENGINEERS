@@ -133,22 +133,6 @@ export async function GET(req: NextRequest) {
     if (days.error || advances.error || pay.error) return invalid()
     return send({ days: days.data, advances: advances.data, pay: pay.data })
   }
-  if (view === 'drawing') {
-    const { data } = await db
-      .from('quotations')
-      .select('id,jobs!inner(status)')
-      .eq('job_id', req.nextUrl.searchParams.get('job'))
-      .eq('status', 'CONVERTED')
-      .in('jobs.status', ['PLANNED', 'IN_PROGRESS', 'ON_HOLD'])
-      .maybeSingle()
-    if (!data) return invalid()
-    const sketch = await db
-      .from('quotation_sketches')
-      .select('image')
-      .eq('quotation_id', data.id)
-      .maybeSingle()
-    return sketch.data ? send(sketch.data) : send({ error: 'No drawing attached.' }, 404)
-  }
   if (view === 'catalogue') {
     const [types, sizes] = await Promise.all([
       db.from('job_types').select('name').eq('is_active', true).order('name'),

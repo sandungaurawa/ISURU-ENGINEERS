@@ -75,11 +75,12 @@ export default function Home() {
   const [success, setSuccess] = useState(false)
 
   useEffect(() => {
-    const section = new URLSearchParams(window.location.search).get('section')
-    if (!section) return
-    const frame = window.requestAnimationFrame(() => setActiveSection(section))
-    return () => window.cancelAnimationFrame(frame)
-  }, [])
+    if (!user) return
+    const url = new URL(window.location.href)
+    if (activeSection === 'dashboard') url.searchParams.delete('section')
+    else url.searchParams.set('section', activeSection)
+    if (url.href !== window.location.href) window.history.replaceState(null, '', url.href)
+  }, [activeSection, user])
 
   const generatedUsername = (() => {
     const parts = fullName
@@ -107,6 +108,7 @@ export default function Home() {
         const data = await response.json()
 
         if (!cancelled) {
+          setActiveSection(new URLSearchParams(window.location.search).get('section') || 'dashboard')
           setUser(response.ok ? (data.user ?? null) : null)
         }
       } catch {
@@ -264,6 +266,12 @@ export default function Home() {
         throw new Error('Logout failed.')
       }
 
+      try {
+        sessionStorage.removeItem('quotation:v1:' + user?.id)
+      } catch { /* Browser storage may be disabled. */ }
+      const url = new URL(window.location.href)
+      url.searchParams.delete('section')
+      window.history.replaceState(null, '', url.href)
       setUser(null)
       setActiveSection('dashboard')
       setPassword('')
@@ -474,7 +482,7 @@ export default function Home() {
         )}
 
         {activeSection === 'quotations' && (
-          <QuotationsManagement
+          <QuotationsManagement userId={user.id}
             userRole={user.role}
             onNavigate={setActiveSection}
           />

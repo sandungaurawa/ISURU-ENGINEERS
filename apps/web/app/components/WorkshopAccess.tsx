@@ -1,5 +1,6 @@
 'use client'
 
+import {StaffDrawing} from './JobDrawing'
 import Image from 'next/image'
 import { useEffect, useState } from 'react'
 import { formatLength } from '@/lib/length'
@@ -296,7 +297,7 @@ export default function WorkshopAccess({
                     {j.job_types?.name} · {t('Due date')} {j.due_date || '—'}
                   </p>
                   <p className="whitespace-pre-wrap">{j.description}</p>
-                  <Picture query={'view=drawing&job=' + j.id} label={si ? 'සැලැස්ම බලන්න' : 'View drawing'} />
+                  <StaffDrawing job={j}/>
                 </article>
               ))}
             {data.jobs?.length === 0 && <p>{t('No jobs found')}</p>}

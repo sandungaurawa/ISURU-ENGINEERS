@@ -1,4 +1,5 @@
 'use client'
+import RegisterTable, { RegisterTr } from './RegisterTable'
 import { isBarUnit } from '@/lib/barBilling'
 
 import CustomerAdvances, { AdvancePreview } from './CustomerAdvances'
@@ -406,9 +407,9 @@ export default function InvoicesManagement({
           <p className="p-8 text-center text-sm text-gray-500">{t('No invoices have been created yet.')}</p>
         ) : (
           <div className="work-directory finance-register overflow-x-auto">
-            <table className="w-full min-w-[1100px] text-left text-sm">
+            <RegisterTable name="invoices" className="w-full min-w-[1100px] text-left text-sm">
               <thead className="bg-gray-50 text-xs uppercase text-gray-500">
-                <tr>
+                <RegisterTr>
                   <th className="px-5 py-3">{t('Invoice')}</th>
                   <th className="px-5 py-3">{t('Customer / Job')}</th>
                   <th className="px-5 py-3">{t('Date / Due')}</th>
@@ -416,13 +417,13 @@ export default function InvoicesManagement({
                   <th className="px-5 py-3">{t('Paid')}</th>
                   <th className="px-5 py-3">{t('Status')}</th>
                   <th className="px-5 py-3 text-right">{t('Actions')}</th>
-                </tr>
+                </RegisterTr>
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {visibleRows.map((invoice) => {
                   const outstanding = balance(invoice)
                   return (
-                    <tr key={invoice.id}>
+                    <RegisterTr key={invoice.id}>
                       <td className="px-5 py-4">
                         <p className="font-semibold text-gray-900">{invoice.invoice_number}</p>
                         <p className="mt-1 text-gray-500">{invoice.jobs?.job_code ?? '—'}</p>
@@ -494,11 +495,11 @@ export default function InvoicesManagement({
                           )}
                         </div>
                       </td>
-                    </tr>
+                    </RegisterTr>
                   )
                 })}
               </tbody>
-            </table>
+            </RegisterTable>
           </div>
         )}
       </section>

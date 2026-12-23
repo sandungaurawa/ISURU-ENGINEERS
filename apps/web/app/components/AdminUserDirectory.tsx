@@ -1,5 +1,6 @@
 'use client'
 
+import RegisterTable, { RegisterTr } from './RegisterTable'
 import {
   Users,
   UserCheck,
@@ -319,15 +320,15 @@ export default function AdminUserDirectory({ currentId }: { currentId: string })
           </div>
         ) : (
           <div className="work-directory rounded-lg">
-            <table className="w-full  text-left text-sm">
+            <RegisterTable name="users" className="w-full  text-left text-sm">
               <thead className="border-b bg-gray-50 text-gray-600">
-                <tr>
+                <RegisterTr>
                   <th className="px-4 py-3">User</th>
                   <th className="px-4 py-3">Role</th>
                   <th className="px-4 py-3">Status</th>
                   <th className="px-4 py-3">Created</th>
                   <th className="px-4 py-3">Action</th>
-                </tr>
+                </RegisterTr>
               </thead>
 
               <tbody className="divide-y divide-gray-100">
@@ -336,7 +337,7 @@ export default function AdminUserDirectory({ currentId }: { currentId: string })
                   const isSaving = savingId === user.id
 
                   return (
-                    <tr key={user.id} className="hover:bg-stone-50">
+                    <RegisterTr key={user.id} className="hover:bg-stone-50">
                       <td className="px-4 py-4">
                         <div className="flex items-center gap-3">
                           <span
@@ -487,11 +488,11 @@ export default function AdminUserDirectory({ currentId }: { currentId: string })
                           </>
                         )}
                       </td>
-                    </tr>
+                    </RegisterTr>
                   )
                 })}
               </tbody>
-            </table>
+            </RegisterTable>
           </div>
         )}
 
