@@ -53,7 +53,7 @@ const inputClass =
 
 const labelClass = 'mb-1.5 block text-sm font-medium text-gray-700'
 
-export default function CustomersManagement({ userRole }: { userRole: string }) {
+export default function CustomersManagement({ userRole,shortcut }: { userRole: string; shortcut?: string }) {
   const { t, language } = useLanguage()
   const si = language === 'si'
   const canManage = ['admin', 'manager'].includes(userRole.toLowerCase())
@@ -62,7 +62,7 @@ export default function CustomersManagement({ userRole }: { userRole: string }) 
   const [showInactive, setShowInactive] = useState(false)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
-  const [modalOpen, setModalOpen] = useState(false)
+  const [modalOpen, setModalOpen] = useState(shortcut==='new')
   const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null)
   const [form, setForm] = useState<CustomerForm>(emptyForm)
   const [error, setError] = useState('')

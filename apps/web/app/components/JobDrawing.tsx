@@ -64,7 +64,7 @@ function printSheet(job: Job, d: Sheet) {
   return true
 }
 
-export function StaffDrawing({ job }: { job: Job }) {
+export function StaffDrawing({ job,label,onDismiss }: { job: Job;label?:string;onDismiss?:()=>void }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [open, setOpen] = useState(false)
   const { language, t } = useLanguage()
@@ -78,11 +78,11 @@ export function StaffDrawing({ job }: { job: Job }) {
           dialog.current?.showModal()
         }}
       >
-        {language === 'si' ? 'සැලැස්ම බලන්න' : 'View drawing'}
+        {label??(language === 'si' ? 'සැලැස්ම බලන්න' : 'View drawing')}
       </button>
       <dialog
         ref={dialog}
-        onClose={() => setOpen(false)}
+        onClose={() => {setOpen(false);onDismiss?.()}}
         className="m-auto w-[95vw] max-w-4xl rounded-xl bg-white p-4 backdrop:bg-black/60"
       >
         <div className="mb-4 flex items-center justify-between gap-2">

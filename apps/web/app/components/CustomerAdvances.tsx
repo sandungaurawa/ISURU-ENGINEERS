@@ -30,6 +30,7 @@ function useCredit(jobId: string, version = 0) {
       .then(async response => {
         const result = await response.json()
         if (!response.ok) throw new Error(result.error)
+        if (result?.job?.id !== jobId || !Array.isArray(result.advances)) throw new Error('Unable to load advances.')
         if (!controller.signal.aborted) {
           setData(result)
           setError('')

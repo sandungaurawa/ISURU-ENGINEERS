@@ -72,8 +72,8 @@ function balance(invoice: Invoice) {
     : 0
 }
 
-async function jobPage(page: number) {
-  const response = await fetch('/api/jobs?for=invoice&page=' + page)
+async function jobPage(page: number, code='') {
+  const response = await fetch('/api/jobs?for=invoice&page=' + page + '&search=' + encodeURIComponent(code))
   const data = await response.json()
   if (!response.ok) throw new Error(data.error || 'Unable to load workshop jobs.')
   return {
@@ -157,24 +157,30 @@ function QuotationImport({ jobId, apply }: { jobId: string; apply: (quote: JobQu
 }
 
 export default function InvoicesManagement({
+  shortcut,
+  initialSearch = '',
   userRole,
   onNavigate,
 }: {
+  shortcut?: string
+  initialSearch?: string
   userRole: string
   onNavigate: (section: string) => void
 }) {
   const { language, t } = useLanguage()
   const [advanceJob, setAdvanceJob] = useState<string | null>(null)
   const canManage = ['admin', 'manager'].includes(userRole.toLowerCase())
-  const [query, setQuery] = useState('')
-  const [dueOnly, setDueOnly] = useState(false)
+  const [query, setQuery] = useState(shortcut==='bill'?'':initialSearch)
+  const [dueOnly, setDueOnly] = useState(shortcut==='payment'||shortcut==='overdue')
+  const [lateOnly,setLateOnly]=useState(shortcut==='overdue')
+  const localDay=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Colombo'}).format(new Date())
   const [invoices, setInvoices] = useState<Invoice[]>([])
   const [jobs, setJobs] = useState<Job[]>([])
   const [nextPage, setNextPage] = useState<number | null>(null)
   const [loadingJobs, setLoadingJobs] = useState(false)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
-  const [formOpen, setFormOpen] = useState(false)
+  const [formOpen, setFormOpen] = useState(shortcut==='new'||shortcut==='bill')
   const [paymentInvoice, setPaymentInvoice] = useState<Invoice | null>(null)
   const [options, setOptions] = useState<Invoice | null>(null)
   const [printBank, setPrintBank] = useState<Bank | null>(null)
@@ -204,11 +210,16 @@ export default function InvoicesManagement({
     }
   }, [])
 
-  async function loadJobs(page: number) {
+  async function loadJobs(page: number,code='') {
     setLoadingJobs(true)
     setError('')
     try {
-      const { rows, next } = await jobPage(page)
+      const { rows, next } = await jobPage(page,code)
+      if(code){
+        const selected=rows.find(job=>job.job_code===code&&job.status==='COMPLETED')
+        if(!selected)throw Error('Completed job unavailable. Refresh the dashboard.')
+        setJobId(selected.id)
+      }
       setJobs(previous => page === 1 ? rows : [
         ...previous, ...rows.filter(job => !previous.some(old => old.id === job.id)),
       ])
@@ -222,9 +233,9 @@ export default function InvoicesManagement({
   }
 
   useEffect(() => {
-    const timer = setTimeout(() => void loadData(), 0)
+    const timer = setTimeout(() => {void loadData();if(shortcut==='new'||shortcut==='bill')void loadJobs(1,shortcut==='bill'?initialSearch:'')}, 0)
     return () => clearTimeout(timer)
-  }, [loadData])
+  }, [loadData,shortcut,initialSearch])
 
   useEffect(() => {
     if (!printInvoice) return
@@ -329,7 +340,8 @@ export default function InvoicesManagement({
   )
   const total = Math.max(0, subtotal - (Number(discount) || 0))
   const visibleRows = invoices.filter(item =>
-    (!dueOnly || balance(item) > 0) &&
+    (!lateOnly || (item.due_date && item.due_date<localDay)) &&
+    (!dueOnly || (['ISSUED','PARTIAL'].includes(item.status)&&balance(item) > 0)) &&
     [item.invoice_number, item.jobs?.customers?.name,item.jobs?.customers?.business_name, item.jobs?.title, item.jobs?.job_code]
       .some(value => value?.toLowerCase().includes(query.trim().toLowerCase())))
   const issued = invoices.filter(billable)
@@ -396,8 +408,9 @@ export default function InvoicesManagement({
           <h2 className="font-semibold text-gray-900">{t('Invoice register')}</h2>
           <span className="text-sm text-gray-500">{visibleRows.length} / {invoices.length} {t('invoice(s)')}</span>
         </div>
+        {lateOnly&&<button type="button" className="m-3 rounded-lg bg-red-50 p-2 text-sm text-red-800" onClick={()=>setLateOnly(false)}>{language==='si'?'ප්‍රමාද වූ ගෙවීම් පමණි':'Overdue only'} ×</button>}
         {Boolean(invoices.length || query || dueOnly) && (
-          <RegisterFilter invoices={true} query={query} search={setQuery} dueOnly={dueOnly} toggle={setDueOnly} />
+          <RegisterFilter invoices={true} query={query} search={setQuery} dueOnly={dueOnly} toggle={value=>{setLateOnly(false);setDueOnly(value)}} />
         )}
         {loading ? (
           <p className="p-8 text-center text-sm text-gray-500">{t('Loading invoices...')}</p>

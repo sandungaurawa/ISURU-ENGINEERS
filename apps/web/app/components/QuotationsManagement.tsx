@@ -222,18 +222,22 @@ function Measurements({
 }
 
 export default function QuotationsManagement({
+  shortcut,
+  initialSearch = '',
   userId,
   userRole,
   onNavigate,
 }: {
   userId: string
+  shortcut?: string
+  initialSearch?: string
   userRole: string
   onNavigate: (section: string) => void
 }) {
   const { language, t } = useLanguage()
   const canManage = ['admin', 'manager'].includes(userRole.toLowerCase())
   const [quotations, setQuotations] = useState<Quotation[]>([])
-  const [search, setSearch] = useState('')
+  const [search, setSearch] = useState(initialSearch)
   const [statusFilter, setStatusFilter] = useState('')
   const [customers, setCustomers] = useState<Lookup[]>([])
   const [jobTypes, setJobTypes] = useState<Lookup[]>([])
@@ -513,7 +517,7 @@ export default function QuotationsManagement({
     const timer = window.setTimeout(() => {
       try {
         const raw = sessionStorage.getItem(key)
-        if (!raw) return
+        if (!raw) {if(shortcut==='new')setModalOpen(true); return}
         const draft = JSON.parse(raw)
         if (!draft.choice || !Array.isArray(draft.lines) || !Array.isArray(draft.values)) return
         setTitle(draft.title)
@@ -530,10 +534,10 @@ export default function QuotationsManagement({
         setValues(draft.values)
         setRestored(true)
         setModalOpen(true)
-      } catch { setStorageFailed(true) }
+      } catch { setStorageFailed(true); if(shortcut==='new')setModalOpen(true) }
     }, 0)
     return () => window.clearTimeout(timer)
-  }, [key, canManage])
+  }, [key, canManage,shortcut])
 
   useEffect(() => {
     if (!modalOpen || !canManage) return

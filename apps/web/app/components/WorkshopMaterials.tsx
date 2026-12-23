@@ -14,7 +14,7 @@ import {
 } from '@/lib/workshopMaterials'
 import { formatLength } from '@/lib/length'
 type Go = (section: string, id?: string) => void
-type Props = { section: string; role: string; initial: string; go: Go }
+type Props = { reorder?:boolean; section: string; role: string; initial: string; go: Go }
 type Material = {
   id: string
   sku: string
@@ -174,9 +174,9 @@ export default function WorkshopMaterials(props: Props) {
     </>
   )
 }
-function Stock({ go, manager, initial }: Props & { manager: boolean }) {
+function Stock({ go, manager, initial,reorder }: Props & { manager: boolean }) {
   const [q, search] = useState(initial)
-  const [which, filter] = useState('all')
+  const [which, filter] = useState(reorder?'reorder':'all')
   const [selected, select] = useState('')
   const { language, t } = useLanguage()
   const si = language === 'si'
@@ -189,7 +189,7 @@ function Stock({ go, manager, initial }: Props & { manager: boolean }) {
     .filter(
       (m) =>
         [m.name, m.sku, m.category].join(' ').toLowerCase().includes(q.trim().toLowerCase()) &&
-        (which === 'all' ||
+        (which === 'all' || (which==='reorder' && m.current_stock<=m.reorder_level) ||
           (which === 'empty'
             ? m.current_stock <= 0
             : which === 'low'
@@ -238,6 +238,7 @@ function Stock({ go, manager, initial }: Props & { manager: boolean }) {
         <div className="flex flex-wrap gap-2">
           {[
             ['all', 'All'],
+            ...(reorder?[[ 'reorder',si?'නැවත ගත යුතු':'To reorder']]:[]),
             ['INDIVIDUAL', 'Bars & pieces'],
             ['BULK', 'Supplies'],
             [

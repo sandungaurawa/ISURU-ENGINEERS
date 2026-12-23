@@ -192,6 +192,18 @@ export async function GET(req: NextRequest) {
       .maybeSingle()
     return tool.data?.image ? send(tool.data) : send({ error: 'No photo attached.' }, 404)
   }
+  if(view==='dashboard'&&!office){
+    const link=await db.from('staff_worker_links').select('worker_id,workshop_workers!inner(is_active)').eq('user_id',user.id).eq('workshop_workers.is_active',true).maybeSingle()
+    if(link.error)return invalid()
+    let assigned=db.from('job_team_members').select('job_id')
+    assigned=link.data?assigned.or('user_id.eq.'+user.id+',worker_id.eq.'+link.data.worker_id):assigned.eq('user_id',user.id)
+    const ids=await assigned
+    if(ids.error)return invalid()
+    if(!ids.data?.length)return send({jobs:[],kinds:await enabledKinds()})
+    const tasks=await db.from('jobs').select('id,title,job_code,status,description,start_date,due_date,job_types(name)').in('id',(ids.data??[]).map(row=>row.job_id)).in('status',['PLANNED','IN_PROGRESS','ON_HOLD']).order('due_date',{nullsFirst:false})
+    if(tasks.error)return invalid()
+    return send({jobs:tasks.data,today:new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Colombo'}).format(new Date()),kinds:await enabledKinds()})
+  }
   const jobs = await db
     .from('jobs')
     .select('id,title,job_code,status,description,start_date,due_date,job_types(name)')

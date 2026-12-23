@@ -175,10 +175,10 @@ function RegisterRow({ notes, columns, children }: {
   )
 }
 
-export default function LabourManagement({ userRole }: { userRole: string }) {
+export default function LabourManagement({ userRole,attendance:recordToday }: { userRole: string;attendance?:boolean }) {
   const { language, t } = useLanguage()
   const canManage = ['admin', 'manager'].includes(userRole.toLowerCase())
-  const [activeTab, setActiveTab] = useState<Tab>('workers')
+  const [activeTab, setActiveTab] = useState<Tab>(recordToday?'attendance':'workers')
   const [workers, setWorkers] = useState<Worker[]>([])
   const [attendance, setAttendance] = useState<Attendance[]>([])
   const [advances, setAdvances] = useState<Advance[]>([])
@@ -188,14 +188,14 @@ export default function LabourManagement({ userRole }: { userRole: string }) {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [workerFormOpen, setWorkerFormOpen] = useState(false)
-  const [attendanceFormOpen, setAttendanceFormOpen] = useState(false)
+  const [attendanceFormOpen, setAttendanceFormOpen] = useState(!!recordToday && canManage)
   const [advanceFormOpen, setAdvanceFormOpen] = useState(false)
   const [editingWorker, setEditingWorker] = useState<Worker | null>(null)
   const [jobsUnavailable,setJobsUnavailable]=useState(false)
   const [editingAttendance, setEditingAttendance] = useState<Attendance | null>(null)
   const [paymentLine, setPaymentLine] = useState<PayrollLine | null>(null)
   const [workerForm, setWorkerForm] = useState<WorkerForm>(blankWorker)
-  const [attendanceForm, setAttendanceForm] = useState<AttendanceForm>(blankAttendance)
+  const [attendanceForm, setAttendanceForm] = useState<AttendanceForm>(()=>({...blankAttendance,work_date:today()}))
   const [advanceForm, setAdvanceForm] = useState<AdvanceForm>(blankAdvance)
   const [paymentForm, setPaymentForm] = useState<PaymentForm>(blankPayment)
   const [payrollMonth, setPayrollMonth] = useState(currentMonth())

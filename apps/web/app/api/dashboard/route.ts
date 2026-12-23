@@ -1,3 +1,4 @@
+import { activity } from '@/lib/dashboardActivity'
 import { connection, NextResponse } from 'next/server'
 import { getCurrentUser } from '@/lib/auth/session'
 import { supabaseAdmin } from '@/lib/supabase/admin'
@@ -5,7 +6,7 @@ import { supabaseAdmin } from '@/lib/supabase/admin'
 import { summarize, type Snapshot } from '@/lib/workshopOverview'
 import { workshopDate } from '@/lib/tools'
 
-async function overview(manager: boolean) {
+async function overview(admin: boolean) {
   const today = workshopDate()
   async function rows<K extends Exclude<keyof Snapshot, 'customers'>>(
     key: K,
@@ -19,6 +20,7 @@ async function overview(manager: boolean) {
         let query = supabaseAdmin.from(table).select(fields, { count: 'exact' })
         for (const [field, value] of Object.entries(filters))
           query = Array.isArray(value) ? query.in(field, value) : query.eq(field, value)
+        if (key === 'pieces') query = query.is('voided_at', null)
         if (key === 'events') query = query.lt('expected_return', today)
         const { data, count, error } = await query
           .order(key === 'balances' ? 'product_id' : 'id')
@@ -32,30 +34,40 @@ async function overview(manager: boolean) {
       return null
     }
   }
-  const [customers, jobs, materials, balances, quotes, bills, workers, attendance, tools, events] =
+  const [customers, jobs, materials, balances, quotes, bills, workers, attendance, tools, events, pieces] =
     await Promise.all([
-      supabaseAdmin
-        .from('customers')
-        .select('id', { count: 'exact', head: true })
-        .eq('is_active', true),
-      rows('jobs', 'jobs', 'job_code,title,status,due_date', {
+      supabaseAdmin.from('customers').select('id', { count: 'exact', head: true }).eq('is_active', true),
+      rows('jobs', 'jobs', 'id,job_code,title,status,due_date,customers(name,business_name)', {
         status: ['PLANNED', 'IN_PROGRESS', 'ON_HOLD'],
       }),
-      rows('materials', 'products', 'id,name,sku,category,unit,reorder_level,tracking_method', {
-        is_active: true,
-      }),
+      rows(
+        'materials',
+        'products',
+        'id,name,sku,category,unit,reorder_level,tracking_method' + (admin ? ',cost_price' : ''),
+        {
+          is_active: true,
+        },
+      ),
       rows('balances', 'inventory_balances', 'product_id,quantity'),
-      rows('quotes', 'quotations', 'status,valid_until', { status: ['DRAFT', 'SENT', 'APPROVED'] }),
-      manager
-        ? rows('bills', 'invoices', 'total_amount,paid_amount,due_date', {
-            status: ['ISSUED', 'PARTIAL'],
-            currency: 'LKR',
-          })
+      rows('quotes', 'quotations', 'quotation_number,title,status,valid_until', {
+        status: ['DRAFT', 'SENT', 'APPROVED'],
+      }),
+      admin
+        ? rows(
+            'bills',
+            'invoices',
+            'invoice_number,total_amount,paid_amount,due_date,jobs(title,customers(name,business_name))',
+            {
+              status: ['ISSUED', 'PARTIAL'],
+              currency: 'LKR',
+            },
+          )
         : null,
-      manager ? rows('workers', 'workshop_workers', 'id', { is_active: true }) : null,
-      manager ? rows('attendance', 'worker_attendance', 'worker_id', { work_date: today }) : null,
-      manager ? rows('tools', 'tools', 'id,version,name,code,status,next_service') : null,
-      manager ? rows('events', 'tool_transactions', 'tool_id,version,expected_return') : null,
+      rows('workers', 'workshop_workers', 'id', { is_active: true }),
+      rows('attendance', 'worker_attendance', 'worker_id', { work_date: today }),
+      rows('tools', 'tools', 'id,version,name,code,status,next_service'),
+      rows('events', 'tool_transactions', 'tool_id,version,expected_return'),
+      admin ? rows('pieces', 'inventory_items', 'product_id,unit_cost', { status: 'AVAILABLE' }) : null,
     ])
   return NextResponse.json(
     summarize(
@@ -64,6 +76,7 @@ async function overview(manager: boolean) {
         jobs,
         materials,
         balances,
+        pieces,
         quotes,
         bills,
         workers,
@@ -71,7 +84,7 @@ async function overview(manager: boolean) {
         tools,
         events,
       },
-      manager,
+      admin,
       today,
     ),
     { headers: { 'Cache-Control': 'private, no-store' } },
@@ -87,19 +100,18 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
+    if (new URL(request.url).searchParams.get('activity') === '1') {
+      return NextResponse.json(await activity(user.role === 'admin'), {
+        headers: { 'Cache-Control': 'private, no-store' },
+      })
+    }
     if (new URL(request.url).searchParams.get('overview') === '1') {
-      return await overview(['admin', 'manager'].includes(user.role))
+      return await overview(user.role === 'admin')
     }
 
     const [customers, materials, jobs] = await Promise.all([
-      supabaseAdmin
-        .from('customers')
-        .select('id', { count: 'exact', head: true })
-        .eq('is_active', true),
-      supabaseAdmin
-        .from('products')
-        .select('id', { count: 'exact', head: true })
-        .eq('is_active', true),
+      supabaseAdmin.from('customers').select('id', { count: 'exact', head: true }).eq('is_active', true),
+      supabaseAdmin.from('products').select('id', { count: 'exact', head: true }).eq('is_active', true),
       supabaseAdmin
         .from('jobs')
         .select('id', { count: 'exact', head: true })

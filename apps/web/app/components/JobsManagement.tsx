@@ -107,9 +107,11 @@ function formatLkr(value: number) {
 
 export default function JobsManagement({
   userRole,
+  shortcut,
   initialSearch = '',
 }: {
   userRole: string
+  shortcut?: string
   initialSearch?: string
 }) {
   const { t, language } = useLanguage()
@@ -132,7 +134,7 @@ export default function JobsManagement({
   const [loading, setLoading] = useState(true)
   const [lookupsLoading, setLookupsLoading] = useState(true)
   const [saving, setSaving] = useState(false)
-  const [modalOpen, setModalOpen] = useState(false)
+  const [modalOpen, setModalOpen] = useState(shortcut==='new')
   const [editingJob, setEditingJob] = useState<Job | null>(null)
   const [form, setForm] = useState<JobForm>(emptyForm)
   const [error, setError] = useState('')

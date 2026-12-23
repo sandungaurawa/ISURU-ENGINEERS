@@ -7,6 +7,7 @@ import { formatLength } from '@/lib/length'
 import { useLanguage } from '../i18n/language'
 
 type Data = {
+  today?:string
   count?: number
   types?: { name: string }[]
   sizes?: {
@@ -145,7 +146,7 @@ export default function WorkshopAccess({
   const view = section === 'equipment' ? 'tools' : section
   const titles: Record<string, string> = {
     work: 'Active jobs',
-    dashboard: 'Active jobs',
+    dashboard: si?'මට පැවරූ වැඩ':'My assigned jobs',
     stock: 'My Stock',
     catalogue: 'Material Catalogue',
     tools: 'Tools',
@@ -218,6 +219,11 @@ export default function WorkshopAccess({
           ))}
         </nav>
       )}
+      {view==='dashboard'&&data?.jobs&&<section className={card}>
+      <h2 className="text-lg font-semibold">{si?'අද කළ යුතු වැඩ':'Today’s tasks'}</h2>
+      <p>{si?'අද අවසන් කළ යුතු':'Due today'} · {data.jobs.filter(j=>j.due_date===data.today).length}  |  {si?'ප්‍රමාදයි':'Overdue'} · {data.jobs.filter(j=>j.due_date&&data.today&&j.due_date<data.today).length}</p>
+      {!!data.kinds?.length&&<button className={primary} onClick={()=>go('requests')}>{si?'ඉල්ලීම් සහ ප්‍රගතිය':'Requests & progress'} · {data.kinds.join(' · ')}</button>}
+      </section>}
       {error && (
         <p role="alert" className="rounded-lg bg-red-50 p-3 text-red-800">
           {error}

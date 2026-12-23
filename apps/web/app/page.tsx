@@ -50,7 +50,8 @@ export default function Home() {
   const [isRegister, setIsRegister] = useState(false)
   const [stockProduct,setStockProduct]=useState('')
   const [fromScrap,setFromScrap]=useState(false)
-  function openMaterial(section:string,id=''){setFromScrap(false);setStockProduct(id);setActiveSection(section);window.scrollTo(0,0)}
+  const [shortcut,setShortcut]=useState('')
+  function openMaterial(section:string,id='',action=''){setShortcut(action);setFromScrap(false);setStockProduct(id);setActiveSection(section);window.scrollTo(0,0)}
   const [requestedSection, setActiveSection] = useState('dashboard')
   const toolPage = toolPages.find(([id])=>id===requestedSection)
   const office = user?.role === 'admin' || user?.role === 'manager'
@@ -60,7 +61,7 @@ export default function Home() {
     (requestedSection === 'expenses' && !canAccessExpenses(user?.role)) ||
     (toolPage && !canUseTools(user?.role))
     ? 'dashboard' : requestedSection === 'stock-detail' ? 'inventory' : requestedSection
-  const [jobSearch,setJobSearch]=useState('')
+  const [registerSearch,setRegisterSearch]=useState('')
 
   const [fullName, setFullName] = useState('')
   const [username, setUsername] = useState('')
@@ -432,14 +433,14 @@ export default function Home() {
           user={user}
           onLogout={handleLogout}
           activeSection={activeSection}
-          onSectionChange={section=>{setJobSearch("");openMaterial(section)}}
+          onSectionChange={section=>{setRegisterSearch("");openMaterial(section)}}
         >
         {(activeSection === 'requests' || activeSection === 'attention' || (!office && activeSection !== 'settings')) && (
           <WorkshopAccess key={`access:${activeSection}`} role={user.role} section={activeSection} go={setActiveSection} />
         )}
         {office && activeSection === 'dashboard' && (
           <WorkshopDashboard name={user.full_name||user.username} role={user.role}
-            navigate={(section,code)=>{setJobSearch(section==='jobs'?code??'':'');openMaterial(section,section==='inventory'?code:'')}}/>
+            navigate={(section,code,action)=>{setRegisterSearch(['jobs','quotations','invoices'].includes(section)?code??'':'');openMaterial(section,section==='inventory'?code:'',action)}}/>
         )}
 
         {activeSection === 'audit-log' && user.role === 'admin' && <AdminAuditLog />}
@@ -478,13 +479,13 @@ export default function Home() {
         )}
 
         {activeSection === 'customers' && (
-          <CustomersManagement userRole={user.role} />
+          <CustomersManagement shortcut={shortcut} userRole={user.role} />
         )}
 
         {activeSection === 'quotations' && (
-          <QuotationsManagement userId={user.id}
+          <QuotationsManagement shortcut={shortcut} initialSearch={registerSearch} userId={user.id}
             userRole={user.role}
-            onNavigate={setActiveSection}
+            onNavigate={section=>{setRegisterSearch('');setShortcut('');setActiveSection(section)}}
           />
         )}
 
@@ -500,14 +501,14 @@ export default function Home() {
         )}
 
         {activeSection === 'invoices' && (
-          <InvoicesManagement
+          <InvoicesManagement shortcut={shortcut} initialSearch={registerSearch}
             userRole={user.role}
-            onNavigate={setActiveSection}
+            onNavigate={section=>{setRegisterSearch('');setShortcut('');setActiveSection(section)}}
           />
         )}
 
         {activeSection === 'labour' && (
-          <LabourManagement userRole={user.role} />
+          <LabourManagement attendance={shortcut==="attendance"} userRole={user.role} />
         )}
 
         {activeSection === 'reports' && (
@@ -523,10 +524,10 @@ export default function Home() {
         )}
 
         {activeSection === 'jobs' && (
-          <JobsManagement userRole={user.role} initialSearch={jobSearch} />
+          <JobsManagement shortcut={shortcut} userRole={user.role} initialSearch={registerSearch} />
         )}
 
-        <WorkshopMaterials key={`materials:${activeSection}`} section={activeSection} role={user.role} initial={stockProduct} go={openMaterial}/>
+        <WorkshopMaterials reorder={shortcut==='reorder'} key={`materials:${activeSection}`} section={activeSection} role={user.role} initial={stockProduct} go={openMaterial}/>
         {activeSection === 'material-issue' && (
           <MaterialIssuesManagement userRole={user.role} />
         )}
