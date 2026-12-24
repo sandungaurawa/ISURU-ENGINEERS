@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  ZoomIn,
   ChevronDown,
   Layers,
   Shapes,
@@ -16,7 +17,7 @@ import {
 } from 'lucide-react';
 import { priority, workshopOrder } from '@/lib/workshopMaterials';
 import Image from 'next/image';
-import { useCallback, useEffect, useState, type FormEvent, type ChangeEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ChangeEvent } from 'react';
 
 type Subcategory = {
   id: string;
@@ -56,6 +57,8 @@ const emptySubcategoryForm = {
 };
 
 export default function CategoriesManagement({ userRole = 'staff' }: { userRole?: string }) {
+  const viewer = useRef<HTMLDialogElement>(null);
+  const [preview, setPreview] = useState<{ url: string; name: string } | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -395,6 +398,7 @@ export default function CategoriesManagement({ userRole = 'staff' }: { userRole?
     }
   }
 
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const query = search.trim().toLowerCase();
   const visible = categories.flatMap((category) => {
     if (
@@ -423,23 +427,41 @@ export default function CategoriesManagement({ userRole = 'staff' }: { userRole?
             ? Flame
             : Boxes;
     const size = type === 'subcategory' ? 40 : 52;
+    const url = item.image_url;
+    if (url)
+      return (
+        <button
+          type="button"
+          aria-label={`Enlarge ${item.name} image`}
+          className={`relative shrink-0 cursor-zoom-in overflow-hidden rounded-xl border border-(--brand-line) bg-white transition hover:border-(--brand-brown) focus-visible:outline-2 focus-visible:outline-(--brand-brown) ${type === 'category' ? 'h-24 w-full sm:h-20 sm:w-28' : 'size-14 sm:size-20'}`}
+          onClick={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            setPreview({ url, name: item.name });
+            viewer.current?.showModal();
+          }}
+        >
+          <Image
+            src={url}
+            alt=""
+            width={480}
+            height={480}
+            unoptimized
+            className="h-full w-full object-contain"
+          />
+          <ZoomIn
+            aria-hidden="true"
+            className="absolute bottom-0 right-0 rounded-tl-lg bg-white/90 p-1 text-(--brand-brown)"
+            size={22}
+          />
+        </button>
+      );
     return (
       <span
-        className="grid shrink-0 place-items-center overflow-hidden rounded-xl bg-(--brand-sand) text-(--brand-brown)"
+        className="grid shrink-0 place-items-center rounded-xl bg-(--brand-sand) text-(--brand-brown)"
         style={{ width: size, height: size }}
       >
-        {item.image_url ? (
-          <Image
-            src={item.image_url}
-            alt=""
-            width={size}
-            height={size}
-            unoptimized
-            className="h-full w-full object-cover"
-          />
-        ) : (
-          <Icon size={size / 2} />
-        )}
+        <Icon size={type === 'category' ? 34 : size / 2} />
       </span>
     );
   }
@@ -491,7 +513,7 @@ export default function CategoriesManagement({ userRole = 'staff' }: { userRole?
         <div>
           <h1 className="text-2xl font-bold">Category Management</h1>
           <p className="mt-1 text-sm text-stone-600">
-            Select a category to see its material types and images.
+            Select an image to enlarge it. Open a card to see individual material types.
           </p>
         </div>
         {canManage && (
@@ -501,6 +523,36 @@ export default function CategoriesManagement({ userRole = 'staff' }: { userRole?
           </button>
         )}
       </header>
+      <dialog
+        ref={viewer}
+        aria-labelledby="material-photo-name"
+        onClose={() => setPreview(null)}
+        className="m-auto w-[min(94vw,54rem)] rounded-2xl bg-white p-4 shadow-xl backdrop:bg-black/65"
+      >
+        <header className="mb-3 flex items-center justify-between gap-3">
+          <strong id="material-photo-name" className="wrap-anywhere">
+            {preview?.name}
+          </strong>
+          <button
+            type="button"
+            aria-label="Close image"
+            onClick={() => viewer.current?.close()}
+            className="cursor-pointer rounded-lg border border-(--brand-line) p-3 hover:bg-(--brand-sand)"
+          >
+            <X size={18} />
+          </button>
+        </header>
+        {preview && (
+          <Image
+            src={preview.url}
+            alt={preview.name}
+            width={1200}
+            height={900}
+            unoptimized
+            className="max-h-[75dvh] w-full object-contain"
+          />
+        )}
+      </dialog>
       {success && (
         <p role="status" className="rounded-xl bg-green-50 p-3 text-sm text-green-800">
           {success}
@@ -540,7 +592,10 @@ export default function CategoriesManagement({ userRole = 'staff' }: { userRole?
             type="search"
             aria-label="Search categories and subcategories"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setExpanded({});
+            }}
             className="min-w-0 flex-1 text-sm outline-none"
             placeholder="Search categories or subcategories…"
           />
@@ -563,98 +618,144 @@ export default function CategoriesManagement({ userRole = 'staff' }: { userRole?
         <div className="rounded-xl bg-white p-8 text-center">
           No categories found.{' '}
           {query && (
-            <button className={button} onClick={() => setSearch('')}>
+            <button
+              className={button}
+              onClick={() => {
+                setSearch('');
+                setExpanded({});
+              }}
+            >
               Clear search
             </button>
           )}
         </div>
       ) : (
-        <div className="space-y-3">
-          {visible.map((category) => (
-            <details
-              key={category.id + (query ? '_search' : '')}
-              open={Boolean(query)}
-              className="group rounded-2xl border border-(--brand-line) bg-white shadow-sm"
-            >
-              <summary className="flex cursor-pointer list-none items-center gap-3 rounded-2xl p-4 hover:bg-stone-50 sm:gap-4 sm:p-5">
-                {picture(category, 'category')}
-                <span className="min-w-0 flex-1 wrap-anywhere">
-                  <span className="flex flex-wrap items-center gap-2">
-                    <strong>{category.name}</strong>
-                    <span
-                      className={
-                        'rounded-full px-2 py-0.5 text-xs font-semibold ' +
-                        (category.is_active
-                          ? 'bg-green-50 text-green-800'
-                          : 'bg-stone-100 text-stone-600')
-                      }
-                    >
-                      {category.is_active ? 'Active' : 'Inactive'}
-                    </span>
-                  </span>
-                  {category.description && (
-                    <span className="mt-1 block text-sm text-stone-600">
-                      {category.description}
-                    </span>
+        <div className="grid items-start gap-3 xl:grid-cols-2">
+          {visible.map((category) => {
+            const open = expanded[category.id] ?? Boolean(query);
+            const example =
+              !category.image_url &&
+              category.subcategories.find((sub) => sub.image_url && sub.is_active);
+            const count = category.subcategories.length;
+            return (
+              <article
+                key={category.id}
+                className="min-w-0 overflow-hidden rounded-2xl border border-(--brand-line) bg-white shadow-sm transition hover:shadow-md"
+              >
+                <div className="flex flex-col gap-3 px-3 py-2.5 sm:flex-row sm:items-center">
+                  {category.image_url ? (
+                    picture(category, 'category')
+                  ) : example ? (
+                    <figure className="shrink-0 text-center sm:w-28">
+                      {picture(example, 'category')}
+                      <figcaption className="mt-1 text-xs text-stone-600 wrap-anywhere">
+                        {example.name}
+                      </figcaption>
+                    </figure>
+                  ) : (
+                    <div className="grid h-20 shrink-0 place-items-center rounded-xl bg-(--brand-sand) sm:h-20 sm:w-28">
+                      {picture(category, 'category')}
+                    </div>
                   )}
-                  <span className="mt-1 block text-xs text-stone-500">
-                    {category.subcategories.length} subcategories
-                    {category.subcategories.length > 0 &&
-                      ' · ' +
-                        category.subcategories
-                          .slice(0, 3)
-                          .map((sub) => sub.name)
-                          .join(', ')}
-                    {category.subcategories.length > 3 ? '…' : ''}
-                  </span>
-                </span>
-                <ChevronDown
-                  size={20}
-                  className="shrink-0 text-(--brand-brown) transition-transform group-open:rotate-180"
-                />
-              </summary>
-              <div className="border-t border-(--brand-line) p-4 sm:p-5">
-                {canManage && (
-                  <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                    {controls(category)}
-                    <button
-                      className={primary}
-                      disabled={!category.is_active}
-                      onClick={() => openAddSubcategory(category)}
-                    >
-                      <Plus size={16} />
-                      Add Subcategory
-                    </button>
-                  </div>
-                )}
-                <h3 className="mb-2 text-sm font-semibold">Subcategories</h3>
-                {!category.subcategories.length && (
-                  <p className="rounded-lg bg-stone-50 p-4 text-sm text-stone-600">
-                    No subcategories available.
-                  </p>
-                )}
-                <ul className="divide-y divide-(--brand-sand)">
-                  {category.subcategories.map((sub) => (
-                    <li
-                      key={sub.id}
-                      className="flex flex-wrap items-center justify-between gap-3 py-3"
-                    >
-                      <div className="flex min-w-0 items-center gap-3 text-sm font-semibold wrap-anywhere">
-                        {picture(sub, 'subcategory')}
-                        <span>
+                  <span className="min-w-0 flex-1 wrap-anywhere">
+                    <span className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        className="cursor-pointer text-left text-base font-bold leading-tight hover:text-(--brand-brown)"
+                        aria-expanded={open}
+                        aria-controls={`types-${category.id}`}
+                        onClick={() => setExpanded((old) => ({ ...old, [category.id]: !open }))}
+                      >
+                        {category.name}
+                      </button>
+                      <span
+                        className={
+                          'rounded-full px-2 py-0.5 text-xs font-semibold ' +
+                          (category.is_active
+                            ? 'bg-green-50 text-green-800'
+                            : 'bg-stone-100 text-stone-600')
+                        }
+                      >
+                        {category.is_active ? 'Active' : 'Inactive'}
+                      </span>
+                      <button
+                        type="button"
+                        aria-expanded={open}
+                        aria-controls={`types-${category.id}`}
+                        onClick={() => setExpanded((old) => ({ ...old, [category.id]: !open }))}
+                        className="ml-auto inline-flex min-h-8 cursor-pointer items-center gap-2 rounded-lg text-sm font-semibold text-(--brand-brown) hover:underline"
+                      >
+                        {open
+                          ? 'Hide'
+                          : count
+                            ? count + (count === 1 ? ' type' : ' types')
+                            : 'Details'}
+                        <ChevronDown size={17} className={open ? 'rotate-180' : ''} />
+                      </button>
+                    </span>
+                    {category.description && (
+                      <span className="block text-sm text-stone-600">{category.description}</span>
+                    )}
+                    <span className="mt-1.5 flex flex-wrap gap-1">
+                      {category.subcategories.map((sub) => (
+                        <span
+                          key={sub.id}
+                          className="rounded-md bg-(--brand-sand) px-2 py-0.5 text-xs font-medium text-stone-800"
+                        >
                           {sub.name}
-                          {!sub.is_active && (
-                            <span className="block text-xs text-stone-500">Inactive</span>
-                          )}
+                          {!sub.is_active && ' (inactive)'}
                         </span>
-                      </div>
-                      {canManage && controls(category, sub)}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </details>
-          ))}
+                      ))}
+                    </span>
+                  </span>
+                </div>
+                <div
+                  id={`types-${category.id}`}
+                  hidden={!open}
+                  className="border-t border-(--brand-line) p-4"
+                >
+                  {canManage && (
+                    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                      {controls(category)}
+                      <button
+                        className={primary}
+                        disabled={!category.is_active}
+                        onClick={() => openAddSubcategory(category)}
+                      >
+                        <Plus size={16} />
+                        Add Subcategory
+                      </button>
+                    </div>
+                  )}
+                  <h3 className="mb-2 text-sm font-semibold">Subcategories</h3>
+                  {!category.subcategories.length && (
+                    <p className="rounded-lg bg-stone-50 p-4 text-sm text-stone-600">
+                      No subcategories available.
+                    </p>
+                  )}
+                  <ul className="divide-y divide-(--brand-sand)">
+                    {category.subcategories.map((sub) => (
+                      <li
+                        key={sub.id}
+                        className="flex flex-wrap items-center justify-between gap-3 py-3"
+                      >
+                        <div className="flex min-w-0 items-center gap-3 text-sm font-semibold wrap-anywhere">
+                          {picture(sub, 'subcategory')}
+                          <span>
+                            {sub.name}
+                            {!sub.is_active && (
+                              <span className="block text-xs text-stone-500">Inactive</span>
+                            )}
+                          </span>
+                        </div>
+                        {canManage && controls(category, sub)}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </article>
+            );
+          })}
         </div>
       )}
       {/* Add / Edit Category Modal */}

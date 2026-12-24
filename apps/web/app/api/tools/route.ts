@@ -67,8 +67,7 @@ export async function GET(request: NextRequest) {
       if (error) return databaseError(error)
       if (request.nextUrl.searchParams.has('thumbnail')) {
         const prefix = 'data:image/jpeg;base64,'
-        if (!data?.image?.startsWith(prefix))
-          return new NextResponse(null, { status: 204, headers })
+        if (!data?.image?.startsWith(prefix)) return new NextResponse(null, { status: 204, headers })
         return new NextResponse(Buffer.from(data.image.slice(prefix.length), 'base64'), {
           headers: {
             ...headers,
@@ -81,7 +80,10 @@ export async function GET(request: NextRequest) {
     }
     const load = (extended: boolean, codes = false) =>
       Promise.all([
-        rows('tool_categories', 'id,name', 'id'),
+        rows('tool_categories', 'id,name,sample_image,description', 'id').catch((error) => {
+          if (error.code !== '42703') throw error
+          return rows('tool_categories', 'id,name', 'id')
+        }),
         rows(
           'tools',
           'id,code,name,category_id,version,status,condition,location,description,brand,model,serial_number,purchase_date,purchase_price' +
@@ -123,9 +125,23 @@ export async function POST(request: NextRequest) {
     return fail('Invalid origin.', 403)
   if (Number(request.headers.get('content-length')) > 350000) return fail('Photo too large.', 413)
   const raw = await request.json().catch(() => null)
-  if (!raw || !['category', 'register', 'edit', 'issue', 'return', 'status'].includes(raw.action))
+  if (
+    !raw ||
+    ![
+      'category_delete',
+      'category_edit',
+      'category_photo',
+      'category',
+      'register',
+      'edit',
+      'issue',
+      'return',
+      'status',
+    ].includes(raw.action)
+  )
     return fail('Invalid action.')
-  if ((raw.status === 'RETIRED' || raw.action === 'category') && user.role !== 'admin') return fail('Admin access required.', 403)
+  if ((raw.status === 'RETIRED' || raw.action.startsWith('category')) && user.role !== 'admin')
+    return fail('Admin access required.', 403)
   const data: Record<string, string | number> = { action: raw.action }
   const fields: Record<string, number> = {
     name: raw.action === 'category' ? 80 : 120,
@@ -134,7 +150,7 @@ export async function POST(request: NextRequest) {
     serial_number: 120,
     location: 120,
     condition: 100,
-    description: 1000,
+    description: raw.action.startsWith('category') ? 500 : 1000,
     notes: 1000,
     holder: 120,
   }
@@ -144,8 +160,7 @@ export async function POST(request: NextRequest) {
       return fail('Invalid ' + key)
     if (value.trim()) data[key] = value.trim()
   }
-  if (['register', 'edit', 'category'].includes(raw.action) && !data.name)
-    return fail('Name required.')
+  if (['register', 'edit', 'category'].includes(raw.action) && !data.name) return fail('Name required.')
   for (const key of ['purchase_date', 'event_date', 'next_service', 'expected_return']) {
     const date = raw[key]
     if (!date) continue
@@ -162,9 +177,7 @@ export async function POST(request: NextRequest) {
   if (raw.next_service === '' && ['status', 'return', 'edit'].includes(raw.action))
     Object.assign(data, { next_service: null })
   if (raw.action === 'register' || raw.action === 'edit') {
-    for (const key of raw.action === 'edit'
-      ? ['category_id']
-      : ['category_id', 'registration_id']) {
+    for (const key of raw.action === 'edit' ? ['category_id'] : ['category_id', 'registration_id']) {
       if (typeof raw[key] !== 'string' || !uuid.test(raw[key])) return fail('Invalid registration.')
       data[key] = raw[key]
     }
@@ -180,9 +193,41 @@ export async function POST(request: NextRequest) {
       !/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(raw.image)
     )
       return fail('Choose a smaller photo.')
-    if (!['edit', 'register', 'return', 'status'].includes(raw.action))
+    if (
+      !['category', 'category_edit', 'category_photo', 'edit', 'register', 'return', 'status'].includes(
+        raw.action,
+      )
+    )
       return fail('Invalid photo.')
-    data[['edit', 'register'].includes(raw.action) ? 'image' : 'damage_photo'] = raw.image
+    data[
+      ['category', 'category_edit', 'category_photo', 'edit', 'register'].includes(raw.action)
+        ? 'image'
+        : 'damage_photo'
+    ] = raw.image
+  }
+  if (raw.action.startsWith('category')) {
+    if (raw.action !== 'category') {
+      if (typeof raw.category_id !== 'string' || !uuid.test(raw.category_id))
+        return fail('Invalid category.')
+      data.category_id = raw.category_id
+    }
+    if (raw.image && raw.image.length > 60000) return fail('Choose a smaller sample photo.')
+    const { data: id, error } = await db.rpc('manage_tool_category_details', {
+      p_actor: user.id,
+      p_data: data,
+    })
+    if (error?.code === '23503') return fail('Move all tools to another category before deleting.', 409)
+    if (error?.code === '23505') return fail('This category already exists.', 409)
+    if (error?.code === 'PGRST202') {
+      if (raw.action === 'category' && !raw.image && !data.description) {
+        const fallback = await db.rpc('record_tool_event', { p_actor: user.id, p_data: data })
+        if (fallback.error) return databaseError(fallback.error)
+        return NextResponse.json({ id: fallback.data }, { headers })
+      }
+      return fail('Run 20261224000200_tool_category_details.sql in Supabase first.', 503)
+    }
+    if (error) return databaseError(error)
+    return NextResponse.json({ id }, { headers })
   }
   if (raw.repair_cost != null && raw.repair_cost !== '') {
     if (
@@ -192,12 +237,7 @@ export async function POST(request: NextRequest) {
       return fail('Invalid repair cost.')
     data.repair_cost = Number(raw.repair_cost)
   }
-  if (
-    raw.action === 'edit' ||
-    'next_service' in data ||
-    'repair_cost' in data ||
-    'damage_photo' in data
-  ) {
+  if (raw.action === 'edit' || 'next_service' in data || 'repair_cost' in data || 'damage_photo' in data) {
     const { error } = await db.from('tools').select('next_service').order('id').range(0, 0)
     if (error) return fail('Check the Tool Service migration before saving.', 503)
   }

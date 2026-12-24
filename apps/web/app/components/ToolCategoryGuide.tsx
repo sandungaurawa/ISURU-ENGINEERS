@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Check } from 'lucide-react'
 import { useLanguage } from '../i18n/language'
 
-type Category = { id: string; name: string }
+type Category = { id: string; name: string; sample_image?: string | null; description?: string | null }
 const guides = [
   {
     name: 'Power Tools',
@@ -128,6 +128,15 @@ const normalize = (s: string) =>
 const guide = (c: Category) => guides.find((g) => normalize(g.name) === normalize(c.name))
 
 export function CategoryPicture({ category }: { category: Category }) {
+  if (category.sample_image)
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        alt={category.name}
+        src={category.sample_image}
+        className="size-20 shrink-0 rounded-xl bg-white object-contain"
+      />
+    )
   return (
     <svg
       aria-hidden="true"
@@ -150,8 +159,8 @@ export function CategoryDescription({ category }: { category: Category }) {
   const { language } = useLanguage()
   const g = guide(category)
   return (
-    <span className="block text-xs leading-5 text-stone-600">
-      {g ? (language === 'si' ? g.si : g.en) : category.name}
+    <span className="block whitespace-pre-line wrap-anywhere text-xs leading-5 text-stone-600">
+      {category.description || (g ? (language === 'si' ? g.si : g.en) : null)}
     </span>
   )
 }

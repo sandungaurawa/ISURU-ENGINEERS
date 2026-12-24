@@ -58,7 +58,7 @@ export type Movement = {
 }
 export type ToolData = {
   service?: boolean
-  categories: { id: string; name: string }[]
+  categories: { id: string; name: string; sample_image?: string | null; description?: string | null }[]
   tools: Tool[]
   history: Movement[]
 }
