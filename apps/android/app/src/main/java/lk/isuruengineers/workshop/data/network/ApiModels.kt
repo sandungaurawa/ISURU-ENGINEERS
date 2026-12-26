@@ -7,6 +7,12 @@ data class LoginRequest(
     val password: String,
 )
 
+data class ChangePasswordRequest(
+    @SerializedName("currentPassword") val currentPassword: String,
+    @SerializedName("newPassword") val newPassword: String,
+    @SerializedName("confirmPassword") val confirmPassword: String,
+)
+
 data class LoginResponse(
     val success: Boolean,
     val user: ApiUser,

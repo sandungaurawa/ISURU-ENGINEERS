@@ -2,6 +2,7 @@
 
 import { UserPlus, RefreshCw, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import PasswordField from './PasswordField'
 
 type PendingUser = {
   id: string
@@ -316,20 +317,16 @@ export default function AdminUserManagement({ heading }: { heading: React.ReactN
             </div>
 
             <div>
-              <label className="mb-2 block text-sm font-medium text-gray-700">
-                Temporary Password
-              </label>
-
-              <input
-                type="password"
+              <PasswordField
+                label="Temporary Password"
+                value={password}
+                onChange={setPassword}
                 required
                 minLength={8}
-                maxLength={128}
                 autoComplete="new-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
                 placeholder="Enter temporary password"
-                className="w-full rounded-lg border border-(--brand-line) px-4 py-3 outline-none focus:border-(--brand-brown)"
+                labelClassName="mb-2 block text-sm font-medium text-gray-700"
+                inputClassName="w-full rounded-lg border border-(--brand-line) px-4 py-3 pr-12 outline-none focus:border-(--brand-brown)"
               />
 
               <p className="mt-1 text-xs text-gray-500">

@@ -1,6 +1,7 @@
 'use client'
 
 import RegisterTable, { RegisterTr } from './RegisterTable'
+import PasswordField from './PasswordField'
 import {
   Users,
   UserCheck,
@@ -34,10 +35,14 @@ export default function AdminUserDirectory({ currentId }: { currentId: string })
   const dialog = useRef<HTMLDialogElement>(null)
   const [target, setTarget] = useState<AppUser | null>(null)
   const [deleting, setDeleting] = useState(false)
+  const [temporaryPassword, setTemporaryPassword] = useState('')
+  const [confirmValue, setConfirmValue] = useState('')
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
   function openDialog(user: AppUser, remove = false) {
     setProblem('')
+    setTemporaryPassword('')
+    setConfirmValue('')
     setTarget(user)
     setDeleting(remove)
     dialog.current?.showModal()
@@ -530,28 +535,48 @@ export default function AdminUserDirectory({ currentId }: { currentId: string })
                   : 'All sessions will end. The web app will ask the user to change this temporary password at next sign-in.'}
               </p>
               {!deleting && (
+                <PasswordField
+                  id="reset-temporary-password"
+                  name="password"
+                  label="Temporary password (8 or more characters)"
+                  value={temporaryPassword}
+                  onChange={setTemporaryPassword}
+                  autoComplete="new-password"
+                  required
+                  minLength={8}
+                  className="block"
+                  labelClassName="mb-1 block"
+                  inputClassName="mt-1 w-full rounded-lg border p-3 pr-12"
+                />
+              )}
+              {deleting ? (
                 <label className="block">
-                  Temporary password (8 or more characters)
+                  Type {target.username} to confirm
                   <input
-                    name="password"
-                    type="password"
-                    autoComplete="new-password"
+                    name="confirm"
+                    type="text"
                     required
-                    minLength={8}
+                    autoComplete="off"
+                    value={confirmValue}
+                    onChange={(event) => setConfirmValue(event.target.value)}
                     className="mt-1 w-full rounded-lg border p-3"
                   />
                 </label>
-              )}
-              <label className="block">
-                {deleting ? 'Type ' + target.username + ' to confirm' : 'Confirm password'}
-                <input
+              ) : (
+                <PasswordField
+                  id="reset-confirm-password"
                   name="confirm"
-                  type={deleting ? 'text' : 'password'}
+                  label="Confirm password"
+                  value={confirmValue}
+                  onChange={setConfirmValue}
+                  autoComplete="new-password"
                   required
-                  autoComplete={deleting ? 'off' : 'new-password'}
-                  className="mt-1 w-full rounded-lg border p-3"
+                  minLength={8}
+                  className="block"
+                  labelClassName="mb-1 block"
+                  inputClassName="mt-1 w-full rounded-lg border p-3 pr-12"
                 />
-              </label>
+              )}
               <button
                 disabled={busy}
                 className={

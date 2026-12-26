@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import AdminUserManagement from './components/AdminUserManagement'
 import AdminUserDirectory from './components/AdminUserDirectory'
+import PasswordField from './components/PasswordField'
 import AdminAuditLog from './components/AdminAuditLog'
 import BankAccounts from './components/BankAccounts'
 import WorkshopMaterials from './components/WorkshopMaterials'
@@ -346,54 +347,37 @@ export default function Home() {
             </h2>
 
             <form onSubmit={handleChangePassword} className="space-y-5">
-              <div>
-                <label className="mb-2 block text-sm font-medium text-gray-700">
-                  Current Password
-                </label>
-                <input
-                  type="password"
-                  required
-                  autoComplete="current-password"
-                  value={currentPassword}
-                  onChange={(e) => setCurrentPassword(e.target.value)}
-                  placeholder="Enter temporary password"
-                  className="w-full rounded-lg border border-gray-300 px-4 py-3"
-                />
-              </div>
+              <PasswordField
+                label="Current Password"
+                value={currentPassword}
+                onChange={setCurrentPassword}
+                required
+                autoComplete="current-password"
+                placeholder="Enter temporary password"
+                inputClassName="w-full rounded-lg border border-gray-300 px-4 py-3 pr-12"
+              />
 
-              <div>
-                <label className="mb-2 block text-sm font-medium text-gray-700">
-                  New Password
-                </label>
-                <input
-                  type="password"
-                  required
-                  minLength={8}
-                  maxLength={128}
-                  autoComplete="new-password"
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  placeholder="Enter new password"
-                  className="w-full rounded-lg border border-gray-300 px-4 py-3"
-                />
-              </div>
+              <PasswordField
+                label="New Password"
+                value={newPassword}
+                onChange={setNewPassword}
+                required
+                minLength={8}
+                autoComplete="new-password"
+                placeholder="Enter new password"
+                inputClassName="w-full rounded-lg border border-gray-300 px-4 py-3 pr-12"
+              />
 
-              <div>
-                <label className="mb-2 block text-sm font-medium text-gray-700">
-                  Confirm New Password
-                </label>
-                <input
-                  type="password"
-                  required
-                  minLength={8}
-                  maxLength={128}
-                  autoComplete="new-password"
-                  value={confirmNewPassword}
-                  onChange={(e) => setConfirmNewPassword(e.target.value)}
-                  placeholder="Re-enter new password"
-                  className="w-full rounded-lg border border-gray-300 px-4 py-3"
-                />
-              </div>
+              <PasswordField
+                label="Confirm New Password"
+                value={confirmNewPassword}
+                onChange={setConfirmNewPassword}
+                required
+                minLength={8}
+                autoComplete="new-password"
+                placeholder="Re-enter new password"
+                inputClassName="w-full rounded-lg border border-gray-300 px-4 py-3 pr-12"
+              />
 
               <button
                 type="submit"
@@ -692,40 +676,28 @@ export default function Home() {
             </div>
           )}
 
-          <div>
-            <label className="mb-2 block text-sm font-medium text-gray-700">
-              Password
-            </label>
-            <input
-              type="password"
-              required
-              minLength={isRegister ? 8 : 1}
-              maxLength={128}
-              autoComplete={isRegister ? 'new-password' : 'current-password'}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Enter your password"
-              className="w-full rounded-lg border border-[#d8d0c5] px-4 py-3 outline-none focus:border-[#8a4a3a] focus:ring-2 focus:ring-[#8a4a3a]/10"
-            />
-          </div>
+          <PasswordField
+            label="Password"
+            value={password}
+            onChange={setPassword}
+            required
+            minLength={isRegister ? 8 : 1}
+            autoComplete={isRegister ? 'new-password' : 'current-password'}
+            placeholder="Enter your password"
+            inputClassName="w-full rounded-lg border border-[#d8d0c5] px-4 py-3 pr-12 outline-none focus:border-[#8a4a3a] focus:ring-2 focus:ring-[#8a4a3a]/10"
+          />
 
           {isRegister && (
-            <div>
-              <label className="mb-2 block text-sm font-medium text-gray-700">
-                Confirm Password
-              </label>
-              <input
-                type="password"
-                required
-                minLength={8}
-                maxLength={128}
-                autoComplete="new-password"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                placeholder="Re-enter your password"
-                className="w-full rounded-lg border border-[#d8d0c5] px-4 py-3 outline-none focus:border-[#8a4a3a] focus:ring-2 focus:ring-[#8a4a3a]/10"
-              />
-            </div>
+            <PasswordField
+              label="Confirm Password"
+              value={confirmPassword}
+              onChange={setConfirmPassword}
+              required
+              minLength={8}
+              autoComplete="new-password"
+              placeholder="Re-enter your password"
+              inputClassName="w-full rounded-lg border border-[#d8d0c5] px-4 py-3 pr-12 outline-none focus:border-[#8a4a3a] focus:ring-2 focus:ring-[#8a4a3a]/10"
+            />
           )}
 
           <button

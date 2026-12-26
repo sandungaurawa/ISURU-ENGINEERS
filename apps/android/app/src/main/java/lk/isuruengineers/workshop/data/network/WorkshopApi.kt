@@ -16,6 +16,12 @@ interface WorkshopApi {
     @POST("api/auth/login")
     suspend fun login(@Body request: LoginRequest): LoginResponse
 
+    @POST("api/auth/change-password")
+    suspend fun changePassword(
+        @Header("Origin") origin: String,
+        @Body request: ChangePasswordRequest,
+    ): JsonObject
+
     @GET("api/auth/me")
     suspend fun currentUser(): SessionResponse
 

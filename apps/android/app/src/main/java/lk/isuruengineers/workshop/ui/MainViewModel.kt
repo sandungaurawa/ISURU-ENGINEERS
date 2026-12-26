@@ -15,6 +15,7 @@ import lk.isuruengineers.workshop.data.local.CachedJobEntity
 import lk.isuruengineers.workshop.data.local.CachedMaterialEntity
 import lk.isuruengineers.workshop.data.network.LocalNetworkAccess
 import lk.isuruengineers.workshop.data.network.LoginRequest
+import lk.isuruengineers.workshop.data.network.ChangePasswordRequest
 import lk.isuruengineers.workshop.data.network.CustomerStatusRequest
 import lk.isuruengineers.workshop.data.network.CustomerWriteRequest
 import lk.isuruengineers.workshop.data.network.SupplierStatusRequest
@@ -121,6 +122,40 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
             } catch (error: HttpException) {
                 state.update { it.copy(loading = false, error = responseError(error)) }
+            }
+        }
+    }
+
+    fun changePassword(currentPassword: String, newPassword: String, confirmPassword: String) {
+        viewModelScope.launch {
+            if (newPassword.length !in 8..128) {
+                state.update { it.copy(error = "New password must contain 8 to 128 characters.") }
+                return@launch
+            }
+            if (newPassword != confirmPassword) {
+                state.update { it.copy(error = "New passwords do not match.") }
+                return@launch
+            }
+            if (newPassword == currentPassword) {
+                state.update { it.copy(error = "New password must be different from current password.") }
+                return@launch
+            }
+            state.update { it.copy(loading = true, error = null) }
+            try {
+                graph.api.changePassword(
+                    apiOrigin(),
+                    ChangePasswordRequest(currentPassword, newPassword, confirmPassword),
+                )
+                val user = graph.api.currentUser().user ?: error("Your session expired. Please sign in again.")
+                graph.repository.saveAccount(user)
+                state.update { it.copy(account = graph.repository.cachedAccount(), loading = false, error = null) }
+            } catch (error: IOException) {
+                state.update { it.copy(loading = false, error = "Cannot reach the workshop server. Check your connection.") }
+            } catch (error: HttpException) {
+                if (error.code() == 401) expireSession()
+                else state.update { it.copy(loading = false, error = responseError(error)) }
+            } catch (error: IllegalStateException) {
+                state.update { it.copy(loading = false, error = error.message) }
             }
         }
     }
