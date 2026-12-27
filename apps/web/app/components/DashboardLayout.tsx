@@ -289,15 +289,18 @@ export default function DashboardLayout({
 
   return (
     <div className="flex min-h-screen bg-(--background)">
-      {sidebarOpen && <div aria-hidden="true" onClick={() => setSidebarOpen(false)} className="fixed inset-0 z-40 bg-black/55 backdrop-blur-sm lg:hidden" />}
+      {sidebarOpen && <div aria-hidden="true" onClick={() => setSidebarOpen(false)} className="fixed inset-0 z-40 bg-black/55 lg:hidden" />}
       <aside id="navigation" aria-label={t('MAIN MENU')}
+        role={sidebarOpen ? 'dialog' : undefined}
+        aria-modal={sidebarOpen ? true : undefined}
         onKeyDown={event => {
           if (event.key === 'Escape') {
             if (query) setQuery('')
             else { setSidebarOpen(false); search.current?.blur() }
           }
         }}
-        className={`fixed inset-y-0 left-0 z-50 h-dvh w-[18rem] max-w-[92vw] shrink-0 flex-col bg-(--brand-charcoal) text-white lg:sticky lg:top-0 lg:flex ${sidebarOpen ? 'flex' : 'hidden'}`}>
+        style={{ backgroundColor: '#282727' }}
+        className={`fixed inset-y-0 left-0 z-[60] flex h-dvh w-[18rem] max-w-[calc(100vw-1rem)] shrink-0 flex-col text-white shadow-2xl lg:sticky lg:top-0 lg:flex ${sidebarOpen ? 'flex' : 'hidden'}`}>
         <div className="relative mb-3 border-b border-(--brand-brown-dark) px-6 py-5">
           <div className="mb-2 h-1 w-12 bg-(--brand-brown)" />
           <h1 className="text-xl font-serif font-bold tracking-wide text-[#f6f1ea]">

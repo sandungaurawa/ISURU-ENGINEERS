@@ -139,6 +139,13 @@ private val staffModules = listOf(
 
 private data class AdminModule(val id: String, val title: String, val group: String)
 
+private data class DashboardAction(
+    val label: String,
+    val glyph: String,
+    val moduleId: String? = null,
+    val tab: String? = null,
+)
+
 private fun visibleModules(role: String?): List<AdminModule> {
     return when (role?.lowercase()) {
         "staff" -> staffModules
@@ -546,7 +553,25 @@ private fun DashboardScreen(
     val openJobs = state.jobs.filter { it.status != "COMPLETED" && it.status != "CANCELLED" }
     val dueToday = openJobs.count { it.dueDate == today }
     val overdue = openJobs.count { it.dueDate != null && it.dueDate < today }
+    val lowStock = state.materials.count {
+        it.reorderLevel > 0 && it.currentStock <= it.reorderLevel
+    }
     val dashboard = state.dashboard
+    val quickActions = if (state.account?.role?.equals("staff", ignoreCase = true) == true) {
+        listOf(
+            DashboardAction("My work", "jobs", moduleId = "work"),
+            DashboardAction("My stock", "materials", moduleId = "stock"),
+            DashboardAction("Tools", "more", moduleId = "equipment"),
+            DashboardAction("Requests", "dashboard", moduleId = "requests"),
+        )
+    } else {
+        listOf(
+            DashboardAction("Quotation", "jobs", moduleId = "quotations"),
+            DashboardAction("New job", "jobs", moduleId = "jobs"),
+            DashboardAction("Receive stock", "materials", moduleId = "material-receipts"),
+            DashboardAction("Invoice & payments", "dashboard", moduleId = "invoices"),
+        )
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
@@ -606,7 +631,12 @@ private fun DashboardScreen(
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        MetricCard("Active materials", dashboard.activeMaterials, Modifier.weight(1f), "Stock catalogue") {
+                        MetricCard(
+                            "Low stock",
+                            lowStock,
+                            Modifier.weight(1f),
+                            if (lowStock == 0) "${dashboard.activeMaterials} active materials" else "Review stock soon",
+                        ) {
                             onSelectTab("materials")
                         }
                         MetricCard("Active customers", dashboard.activeCustomers, Modifier.weight(1f), "Customer directory") {
@@ -616,18 +646,27 @@ private fun DashboardScreen(
                 }
             }
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Quick actions", style = MaterialTheme.typography.titleMedium)
-                    Row(
-                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        OutlinedButton(onClick = { onOpenModule("quotations") }) { Text("Quotation") }
-                        OutlinedButton(onClick = { onOpenModule("jobs") }) { Text("New job") }
-                        OutlinedButton(onClick = { onOpenModule("material-receipts") }) { Text("Add stock") }
-                        OutlinedButton(onClick = { onOpenModule("invoices") }) { Text("Invoice") }
-                        OutlinedButton(onClick = { onSelectTab("customers") }) { Text("Customer") }
+                Text("Quick actions", style = MaterialTheme.typography.titleMedium)
+            }
+            items(
+                quickActions.chunked(2),
+                key = { row -> row.joinToString("|") { it.moduleId ?: it.tab.orEmpty() } },
+            ) { row ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    row.forEach { action ->
+                        QuickActionCard(
+                            action = action,
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                action.moduleId?.let(onOpenModule)
+                                action.tab?.let(onSelectTab)
+                            },
+                        )
                     }
+                    if (row.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
             item {
@@ -657,6 +696,39 @@ private fun DashboardScreen(
                     JobCard(job) { onOpenJob(job.id) }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun QuickActionCard(
+    action: DashboardAction,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    Card(
+        modifier = modifier.heightIn(min = 68.dp).clickable(onClick = onClick),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 11.dp),
+            horizontalArrangement = Arrangement.spacedBy(9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Surface(
+                modifier = Modifier.size(34.dp),
+                shape = MaterialTheme.shapes.small,
+                color = MaterialTheme.colorScheme.primaryContainer,
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    NavGlyph(action.glyph)
+                }
+            }
+            Text(
+                action.label,
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 2,
+            )
         }
     }
 }
@@ -1434,26 +1506,43 @@ private fun SupplierEditorDialog(
 
 @Composable
 private fun MoreModulesScreen(modules: List<AdminModule>, onOpenModule: (String) -> Unit) {
+    var query by rememberSaveable { mutableStateOf("") }
+    val visibleModules = modules.filter { module ->
+        query.isBlank() ||
+            module.title.contains(query.trim(), ignoreCase = true) ||
+            module.group.contains(query.trim(), ignoreCase = true)
+    }
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        Text("Workshop modules", style = MaterialTheme.typography.headlineSmall)
-        Text("Choose a section to continue", style = MaterialTheme.typography.bodyMedium)
-        Spacer(Modifier.height(12.dp))
+        Text("Workshop sections", style = MaterialTheme.typography.headlineSmall)
+        Text("Search or choose a business area", style = MaterialTheme.typography.bodyMedium)
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            label = { Text("Search sections") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(6.dp))
         LazyColumn(
             modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(7.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            modules.groupBy(AdminModule::group).forEach { (group, groupModules) ->
+            visibleModules.groupBy(AdminModule::group).forEach { (group, groupModules) ->
                 item(key = "heading:$group") {
                     Text(
-                        group,
-                        modifier = Modifier.padding(top = 8.dp, bottom = 2.dp),
+                        "$group  ·  ${groupModules.size}",
+                        modifier = Modifier.padding(top = 8.dp, bottom = 3.dp),
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.primary,
                     )
                 }
                 items(groupModules, key = AdminModule::id) { module ->
                     Card(
-                        modifier = Modifier.fillMaxWidth().clickable { onOpenModule(module.id) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 56.dp)
+                            .clickable { onOpenModule(module.id) },
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
@@ -1470,6 +1559,15 @@ private fun MoreModulesScreen(modules: List<AdminModule>, onOpenModule: (String)
                             Text("→", color = MaterialTheme.colorScheme.primary)
                         }
                     }
+                }
+            }
+            if (visibleModules.isEmpty()) {
+                item {
+                    Text(
+                        "No workshop sections match your search.",
+                        modifier = Modifier.padding(vertical = 20.dp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
         }
