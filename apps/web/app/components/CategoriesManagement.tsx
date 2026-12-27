@@ -426,14 +426,13 @@ export default function CategoriesManagement({ userRole = 'staff' }: { userRole?
           : priority(item.name) === 1
             ? Flame
             : Boxes;
-    const size = type === 'subcategory' ? 40 : 52;
     const url = item.image_url;
     if (url)
       return (
         <button
           type="button"
           aria-label={`Enlarge ${item.name} image`}
-          className={`relative shrink-0 cursor-zoom-in overflow-hidden rounded-xl border border-(--brand-line) bg-white transition hover:border-(--brand-brown) focus-visible:outline-2 focus-visible:outline-(--brand-brown) ${type === 'category' ? 'h-24 w-full sm:h-20 sm:w-28' : 'size-14 sm:size-20'}`}
+          className={`relative shrink-0 cursor-zoom-in overflow-hidden rounded-xl border border-(--brand-line) bg-white transition hover:border-(--brand-brown) focus-visible:outline-2 focus-visible:outline-(--brand-brown) ${type === 'category' ? 'h-24 w-full sm:h-20 sm:w-28' : 'size-16 sm:size-20'}`}
           onClick={(event) => {
             event.preventDefault();
             event.stopPropagation();
@@ -458,10 +457,9 @@ export default function CategoriesManagement({ userRole = 'staff' }: { userRole?
       );
     return (
       <span
-        className="grid shrink-0 place-items-center rounded-xl bg-(--brand-sand) text-(--brand-brown)"
-        style={{ width: size, height: size }}
+        className={`grid shrink-0 place-items-center rounded-xl bg-(--brand-sand) text-(--brand-brown) ${type === 'subcategory' ? 'size-16 sm:size-20' : 'size-[52px]'}`}
       >
-        <Icon size={type === 'category' ? 34 : size / 2} />
+        <Icon size={type === 'category' ? 34 : 28} />
       </span>
     );
   }
@@ -727,7 +725,12 @@ export default function CategoriesManagement({ userRole = 'staff' }: { userRole?
                       </button>
                     </div>
                   )}
-                  <h3 className="mb-2 text-sm font-semibold">Subcategories</h3>
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                    <h3 className="text-sm font-semibold">Subcategories</h3>
+                    <p className="text-xs text-stone-500">
+                      Recommended image: 512 × 512 px (square, 1:1) · JPG, PNG or WEBP · up to 5 MB
+                    </p>
+                  </div>
                   {!category.subcategories.length && (
                     <p className="rounded-lg bg-stone-50 p-4 text-sm text-stone-600">
                       No subcategories available.
