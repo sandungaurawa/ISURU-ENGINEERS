@@ -299,8 +299,8 @@ export default function DashboardLayout({
             else { setSidebarOpen(false); search.current?.blur() }
           }
         }}
-        style={{ backgroundColor: '#282727', height: '100vh' }}
-        className={`fixed inset-y-0 left-0 z-[60] flex h-screen w-[18rem] max-w-[calc(100vw-1rem)] shrink-0 flex-col text-white shadow-2xl lg:sticky lg:top-0 lg:flex ${sidebarOpen ? 'flex' : 'hidden'}`}>
+        style={{ backgroundColor: '#282727' }}
+        className={`fixed inset-y-0 left-0 z-[60] flex h-auto w-[18rem] max-w-[calc(100vw-1rem)] shrink-0 flex-col text-white shadow-2xl lg:sticky lg:top-0 lg:h-screen lg:flex ${sidebarOpen ? 'flex' : 'hidden'}`}>
         <div className="relative mb-3 border-b border-(--brand-brown-dark) px-6 py-5">
           <div className="mb-2 h-1 w-12 bg-(--brand-brown)" />
           <h1 className="text-xl font-serif font-bold tracking-wide text-[#f6f1ea]">
