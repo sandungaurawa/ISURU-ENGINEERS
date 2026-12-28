@@ -727,34 +727,26 @@ export default function ProductsManagement({
     }
   }
 
-  function productSize(product: Product) {
-    const dimensions: string[] = [];
-    const dimensionUnit =
-      product.dimension_unit && product.dimension_unit !== 'inch'
-        ? ' ' + product.dimension_unit
-        : '″';
+  function productMeasurements(product: Product): [string, string][] {
+    const unit = product.dimension_unit || 'inch';
+    const formatDimension = (value: number) =>
+      unit === 'inch' ? `${value}″` : `${value} ${unit}`;
+    const dimensions: [string, string][] = [];
 
-    if (product.diameter) {
-      dimensions.push(`Ø ${product.diameter}${dimensionUnit}`);
+    if (product.diameter != null) {
+      dimensions.push(['Diameter', `Ø ${formatDimension(product.diameter)}`]);
     } else {
-      if (product.width) {
-        dimensions.push(`${product.width}${dimensionUnit}`);
-      }
-
-      if (product.height) {
-        dimensions.push(`${product.height}${dimensionUnit}`);
-      }
+      if (product.width != null) dimensions.push(['Width', formatDimension(product.width)]);
+      if (product.height != null) dimensions.push(['Height', formatDimension(product.height)]);
+    }
+    if (product.thickness_mm != null) {
+      dimensions.push(['Thickness', `${product.thickness_mm} mm`]);
+    }
+    if (product.length != null) {
+      dimensions.push(['Length', formatLength(product.length, product.length_unit || 'Feet')]);
     }
 
-    if (product.thickness_mm) {
-      dimensions.push(`${product.thickness_mm} mm`);
-    }
-
-    if (product.length) {
-      dimensions.push(formatLength(product.length, product.length_unit || 'Feet'));
-    }
-
-    return dimensions.length > 0 ? dimensions.join(' × ') : '—';
+    return dimensions;
   }
 
   function stockStatus(product: Product) {
@@ -942,6 +934,7 @@ export default function ProductsManagement({
             <div className="divide-y divide-(--brand-sand)">
               {items.map((p) => {
                 const status = stockStatus(p);
+                const measurements = productMeasurements(p);
                 return (
                   <article key={p.id} className="p-4 sm:px-5">
                     <div className="flex flex-wrap items-center gap-3">
@@ -1004,9 +997,28 @@ export default function ProductsManagement({
                         Details
                       </summary>
                       <div className="mt-1 rounded-xl bg-stone-50 p-4">
+                        <section className="mb-4">
+                          <h4 className="text-xs font-semibold uppercase tracking-wide text-stone-600">
+                            Measurements
+                          </h4>
+                          {measurements.length ? (
+                            <dl className="mt-2 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+                              {measurements.map(([label, value]) => (
+                                <div
+                                  className="rounded-lg border border-(--brand-line) bg-white px-3 py-2"
+                                  key={label}
+                                >
+                                  <dt className="text-xs text-stone-600">{label}</dt>
+                                  <dd className="mt-1 font-medium tabular-nums">{value}</dd>
+                                </div>
+                              ))}
+                            </dl>
+                          ) : (
+                            <p className="mt-2 text-sm text-stone-600">No dimensions recorded</p>
+                          )}
+                        </section>
                         <dl className="grid gap-4 text-sm sm:grid-cols-2 xl:grid-cols-4">
                           {[
-                            ['Measurements', productSize(p)],
                             ['Reorder level', p.reorder_level + ' ' + p.unit],
                             ['Cost price', formatPrice(p.cost_price)],
                             ['Selling price', formatPrice(p.selling_price)],

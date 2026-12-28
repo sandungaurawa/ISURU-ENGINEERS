@@ -56,6 +56,9 @@ data class CachedMaterialEntity(
     val subcategoryName: String?,
     val subcategoryImageUrl: String?,
     val sizeDetails: String?,
+    val costPrice: Double?,
+    val sellingPrice: Double?,
+    val rack: String?,
     val unit: String?,
     val trackingMethod: String,
     val reorderLevel: Double,
@@ -209,7 +212,7 @@ interface DashboardDao {
         CachedCustomerEntity::class,
         CachedSupplierEntity::class,
     ],
-    version = 7,
+    version = 9,
     exportSchema = true,
 )
 abstract class WorkshopDatabase : RoomDatabase() {
@@ -283,6 +286,19 @@ abstract class WorkshopDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `cached_materials` ADD COLUMN `costPrice` REAL")
+                db.execSQL("ALTER TABLE `cached_materials` ADD COLUMN `sellingPrice` REAL")
+            }
+        }
+
+        private val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `cached_materials` ADD COLUMN `rack` TEXT")
+            }
+        }
+
         fun create(context: Context): WorkshopDatabase =
             Room.databaseBuilder(context, WorkshopDatabase::class.java, "isuru-workshop.db")
                 .addMigrations(
@@ -292,6 +308,8 @@ abstract class WorkshopDatabase : RoomDatabase() {
                     MIGRATION_4_5,
                     MIGRATION_5_6,
                     MIGRATION_6_7,
+                    MIGRATION_7_8,
+                    MIGRATION_8_9,
                 )
                 .build()
     }

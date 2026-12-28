@@ -482,7 +482,11 @@ private fun WorkshopHome(
                         JobDetailScreen(selectedJob, onBackFromJob)
                     }
                 }
-                "materials" -> MaterialsScreen(state, onRefreshMaterials)
+                "materials" -> MaterialsScreen(
+                    state = state,
+                    onRefresh = onRefreshMaterials,
+                    canViewPrices = state.account?.role?.lowercase() in listOf("admin", "manager"),
+                )
                 "customers" -> CustomersScreen(
                     state = state,
                     canManage = state.account?.role?.lowercase() in listOf("admin", "manager"),
@@ -871,7 +875,11 @@ private fun JobDetailRow(label: String, value: String) {
 }
 
 @Composable
-private fun MaterialsScreen(state: AppUiState, onRefresh: () -> Unit) {
+private fun MaterialsScreen(
+    state: AppUiState,
+    onRefresh: () -> Unit,
+    canViewPrices: Boolean,
+) {
     var search by rememberSaveable { mutableStateOf("") }
     val visibleMaterials = state.materials.filter { material ->
         search.isBlank() ||
@@ -916,7 +924,7 @@ private fun MaterialsScreen(state: AppUiState, onRefresh: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 items(visibleMaterials, key = CachedMaterialEntity::id) { material ->
-                    MaterialCard(material)
+                    MaterialCard(material, canViewPrices)
                 }
             }
         }
@@ -1257,9 +1265,24 @@ private fun CustomerCard(
 }
 
 @Composable
-private fun MaterialCard(material: CachedMaterialEntity) {
+private fun MaterialCard(material: CachedMaterialEntity, canViewPrices: Boolean) {
     val stock = NumberFormat.getNumberInstance().format(material.currentStock)
     val unit = material.unit?.let { " $it" }.orEmpty()
+    val stockStatus = when {
+        material.currentStock <= 0 -> "Out of stock"
+        material.reorderLevel > 0 && material.currentStock <= material.reorderLevel -> "Low stock"
+        else -> "In stock"
+    }
+    val stockStatusBackground = when (stockStatus) {
+        "Out of stock" -> Color(0xFFFDECEC)
+        "Low stock" -> Color(0xFFFFF4D6)
+        else -> Color(0xFFE7F5EB)
+    }
+    val stockStatusForeground = when (stockStatus) {
+        "Out of stock" -> Color(0xFFB42318)
+        "Low stock" -> Color(0xFF8A4A00)
+        else -> Color(0xFF18794E)
+    }
     Card(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(14.dp),
@@ -1271,7 +1294,28 @@ private fun MaterialCard(material: CachedMaterialEntity) {
                 label = material.subcategoryName ?: material.name,
             )
             Column(modifier = Modifier.weight(1f)) {
-                Text(material.name, style = MaterialTheme.typography.titleMedium)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        material.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Surface(
+                        color = stockStatusBackground,
+                        shape = RoundedCornerShape(50),
+                    ) {
+                        Text(
+                            stockStatus,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = stockStatusForeground,
+                        )
+                    }
+                }
                 material.sku?.let { Text("Code: $it", style = MaterialTheme.typography.bodySmall) }
                 Text(
                     listOfNotNull(material.category, material.subcategoryName)
@@ -1281,14 +1325,53 @@ private fun MaterialCard(material: CachedMaterialEntity) {
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 material.sizeDetails?.takeIf(String::isNotBlank)?.let {
-                    Text("Size: $it", style = MaterialTheme.typography.bodyMedium)
+                    Text("Measurements: $it", style = MaterialTheme.typography.bodyMedium)
                 }
                 Text("Stock: $stock$unit")
-                Text("Tracking: ${material.trackingMethod.replace('_', ' ')}")
-                if (material.reorderLevel > 0 && material.currentStock <= material.reorderLevel) {
-                    Text("Low stock", color = MaterialTheme.colorScheme.error)
+                material.rack?.takeIf(String::isNotBlank)?.let { Text("Location: $it") }
+                if (canViewPrices && (material.costPrice != null || material.sellingPrice != null)) {
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        material.costPrice?.let { price ->
+                            MaterialPrice(
+                                modifier = Modifier.weight(1f),
+                                label = "Cost price",
+                                value = price,
+                            )
+                        }
+                        material.sellingPrice?.let { price ->
+                            MaterialPrice(
+                                modifier = Modifier.weight(1f),
+                                label = "Selling price",
+                                value = price,
+                            )
+                        }
+                    }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun MaterialPrice(modifier: Modifier = Modifier, label: String, value: Double) {
+    val formatter = remember {
+        NumberFormat.getNumberInstance(java.util.Locale.forLanguageTag("en-LK")).apply {
+            minimumFractionDigits = 2
+            maximumFractionDigits = 2
+        }
+    }
+    Surface(
+        modifier = modifier,
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        shape = RoundedCornerShape(10.dp),
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+            Text(label, style = MaterialTheme.typography.labelSmall)
+            Text("Rs. ${formatter.format(value)}", style = MaterialTheme.typography.labelLarge)
         }
     }
 }

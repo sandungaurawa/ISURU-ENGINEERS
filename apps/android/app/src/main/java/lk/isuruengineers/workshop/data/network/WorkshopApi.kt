@@ -34,7 +34,7 @@ interface WorkshopApi {
     @GET("api/dashboard")
     suspend fun dashboard(): DashboardSummaryResponse
 
-    @GET("api/inventory")
+    @GET("api/inventory?racks=true")
     suspend fun inventory(): MaterialsResponse
 
     @GET("api/customers")

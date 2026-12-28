@@ -25,10 +25,11 @@ export async function GET(request: NextRequest) {
       )
     }
 
+    const canViewPrices = managerRoles.includes(user.role)
     let query = supabaseAdmin
       .from('products')
       .select(
-        'id, sku, name, category, category_id, subcategory_id, standard_material_size_id, width, height, diameter, thickness_mm, dimension_unit, length, length_unit, unit, tracking_method, reorder_level, is_active'
+        'id, sku, name, category, category_id, subcategory_id, standard_material_size_id, width, height, diameter, thickness_mm, dimension_unit, length, length_unit, unit, tracking_method, reorder_level, is_active, cost_price, selling_price'
       )
       .order('name', { ascending: true })
       .limit(500)
@@ -156,6 +157,11 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({
       materials: products.map((product) => {
+        const {
+          cost_price: costPrice,
+          selling_price: sellingPrice,
+          ...visibleProduct
+        } = product
         const subcategory = product.subcategory_id
           ? subcategoryById.get(product.subcategory_id)
           : undefined
@@ -185,18 +191,18 @@ export async function GET(request: NextRequest) {
         const thickness = standardSize?.thickness_mm ?? product.thickness_mm
         const length = standardSize?.length_value ?? product.length
         const lengthUnit = standardSize?.length_unit || product.length_unit || dimensionUnit
-        const dimensions = [
-          crossSection,
-          thickness != null
-            ? `${thickness} mm thick`
-            : null,
-          length != null
-            ? formatLength(length, lengthUnit)
-            : null,
-        ].filter((value): value is string => Boolean(value))
+        const dimensions: [string, string][] = []
+        if (diameter != null && crossSection) {
+          dimensions.push(['Diameter', crossSection])
+        } else {
+          if (width != null) dimensions.push(['Width', formatDimension(width)])
+          if (height != null) dimensions.push(['Height', formatDimension(height)])
+        }
+        if (thickness != null) dimensions.push(['Thickness', `${thickness} mm`])
+        if (length != null) dimensions.push(['Length', formatLength(length, lengthUnit)])
 
         return {
-          ...product,
+          ...visibleProduct,
           rack: racks.get(product.id),
           current_stock: balanceByProduct.get(product.id) ?? 0,
           subcategory_name: subcategory?.name ?? null,
@@ -205,7 +211,16 @@ export async function GET(request: NextRequest) {
                 .from('category-images')
                 .getPublicUrl(subcategory.image_path).data.publicUrl
             : null,
-          size_details: dimensions.join(' · ') || standardSize?.size_name || null,
+          size_details:
+            dimensions.map(([label, value]) => `${label} ${value}`).join(' · ') ||
+            standardSize?.size_name ||
+            null,
+          ...(canViewPrices
+            ? {
+                cost_price: costPrice,
+                selling_price: sellingPrice,
+              }
+            : {}),
         }
       }),
     })
