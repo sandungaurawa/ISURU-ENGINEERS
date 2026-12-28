@@ -1,6 +1,7 @@
 import { connection, NextRequest, NextResponse } from 'next/server'
 import { getCurrentUser } from '@/lib/auth/session'
 import { supabaseAdmin } from '@/lib/supabase/admin'
+import { formatLength } from '@/lib/length'
 
 const managerRoles = ['admin', 'manager']
 
@@ -92,12 +93,26 @@ export async function GET(request: NextRequest) {
           .filter((id): id is string => Boolean(id))
       ),
     ]
-    const standardSizeById = new Map<string, { size_name: string }>()
+    const standardSizeById = new Map<
+      string,
+      {
+        size_name: string
+        width: number | null
+        height: number | null
+        diameter: number | null
+        thickness_mm: number | null
+        dimension_unit: string
+        length_value: number | null
+        length_unit: string | null
+      }
+    >()
     if (standardSizeIds.length) {
       const { data: standardSizes, error: standardSizeError } =
         await supabaseAdmin
           .from('standard_material_sizes')
-          .select('id, size_name')
+          .select(
+            'id, size_name, width, height, diameter, thickness_mm, dimension_unit, length_value, length_unit'
+          )
           .in('id', standardSizeIds)
       if (standardSizeError) {
         console.error('Inventory GET standard sizes error:', standardSizeError)
@@ -147,20 +162,36 @@ export async function GET(request: NextRequest) {
         const standardSize = product.standard_material_size_id
           ? standardSizeById.get(product.standard_material_size_id)
           : undefined
-        const unit = product.dimension_unit || 'inch'
+        const dimensionUnit = standardSize?.dimension_unit || product.dimension_unit || 'inch'
+        const formatDimension = (value: number) => {
+          const suffix: Record<string, string> = {
+            inch: '″',
+            mm: ' mm',
+            cm: ' cm',
+            feet: ' ft',
+          }
+          return `${value}${suffix[dimensionUnit] ?? ` ${dimensionUnit}`}`
+        }
+        const width = standardSize?.width ?? product.width
+        const height = standardSize?.height ?? product.height
+        const diameter = standardSize?.diameter ?? product.diameter
         const crossSection =
-          product.diameter != null
-            ? `Ø${product.diameter} ${unit}`
-            : product.width != null || product.height != null
-              ? `${product.width ?? ''}${product.width != null && product.height != null ? ' × ' : ''}${product.height ?? ''} ${unit}`.trim()
-              : null
+          diameter != null
+            ? `Ø${formatDimension(diameter)}`
+            : [width, height]
+                .filter((value): value is number => value != null)
+                .map(formatDimension)
+                .join(' × ') || null
+        const thickness = standardSize?.thickness_mm ?? product.thickness_mm
+        const length = standardSize?.length_value ?? product.length
+        const lengthUnit = standardSize?.length_unit || product.length_unit || dimensionUnit
         const dimensions = [
           crossSection,
-          product.thickness_mm != null
-            ? `${product.thickness_mm} mm thick`
+          thickness != null
+            ? `${thickness} mm thick`
             : null,
-          product.length != null
-            ? `${product.length} ${product.length_unit || unit} long`
+          length != null
+            ? formatLength(length, lengthUnit)
             : null,
         ].filter((value): value is string => Boolean(value))
 
@@ -174,7 +205,7 @@ export async function GET(request: NextRequest) {
                 .from('category-images')
                 .getPublicUrl(subcategory.image_path).data.publicUrl
             : null,
-          size_details: standardSize?.size_name || dimensions.join(' · ') || null,
+          size_details: dimensions.join(' · ') || standardSize?.size_name || null,
         }
       }),
     })
