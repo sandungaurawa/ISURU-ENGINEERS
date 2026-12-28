@@ -55,6 +55,7 @@ data class CachedMaterialEntity(
     val category: String?,
     val subcategoryName: String?,
     val subcategoryImageUrl: String?,
+    val sizeDetails: String?,
     val unit: String?,
     val trackingMethod: String,
     val reorderLevel: Double,
@@ -208,7 +209,7 @@ interface DashboardDao {
         CachedCustomerEntity::class,
         CachedSupplierEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = true,
 )
 abstract class WorkshopDatabase : RoomDatabase() {
@@ -276,6 +277,12 @@ abstract class WorkshopDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `cached_materials` ADD COLUMN `sizeDetails` TEXT")
+            }
+        }
+
         fun create(context: Context): WorkshopDatabase =
             Room.databaseBuilder(context, WorkshopDatabase::class.java, "isuru-workshop.db")
                 .addMigrations(
@@ -284,6 +291,7 @@ abstract class WorkshopDatabase : RoomDatabase() {
                     MIGRATION_3_4,
                     MIGRATION_4_5,
                     MIGRATION_5_6,
+                    MIGRATION_6_7,
                 )
                 .build()
     }

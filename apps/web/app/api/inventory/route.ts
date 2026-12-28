@@ -27,7 +27,7 @@ export async function GET(request: NextRequest) {
     let query = supabaseAdmin
       .from('products')
       .select(
-        'id, sku, name, category, category_id, subcategory_id, unit, tracking_method, reorder_level, is_active'
+        'id, sku, name, category, category_id, subcategory_id, standard_material_size_id, width, height, diameter, thickness_mm, dimension_unit, length, length_unit, unit, tracking_method, reorder_level, is_active'
       )
       .order('name', { ascending: true })
       .limit(500)
@@ -85,6 +85,32 @@ export async function GET(request: NextRequest) {
       }
     }
 
+    const standardSizeIds = [
+      ...new Set(
+        products
+          .map((product) => product.standard_material_size_id)
+          .filter((id): id is string => Boolean(id))
+      ),
+    ]
+    const standardSizeById = new Map<string, { size_name: string }>()
+    if (standardSizeIds.length) {
+      const { data: standardSizes, error: standardSizeError } =
+        await supabaseAdmin
+          .from('standard_material_sizes')
+          .select('id, size_name')
+          .in('id', standardSizeIds)
+      if (standardSizeError) {
+        console.error('Inventory GET standard sizes error:', standardSizeError)
+        return NextResponse.json(
+          { error: 'Failed to load standard material sizes.' },
+          { status: 500 }
+        )
+      }
+      for (const size of standardSizes ?? []) {
+        standardSizeById.set(size.id, size)
+      }
+    }
+
     const racks=new Map<string,string>()
     if(searchParams.get('racks')==='true'){
       const result=await supabaseAdmin.from('products').select('id,stock_rack').in('id',products.map(p=>p.id)).not('stock_rack','is',null)
@@ -118,6 +144,25 @@ export async function GET(request: NextRequest) {
         const subcategory = product.subcategory_id
           ? subcategoryById.get(product.subcategory_id)
           : undefined
+        const standardSize = product.standard_material_size_id
+          ? standardSizeById.get(product.standard_material_size_id)
+          : undefined
+        const unit = product.dimension_unit || 'inch'
+        const crossSection =
+          product.diameter != null
+            ? `Ø${product.diameter} ${unit}`
+            : product.width != null || product.height != null
+              ? `${product.width ?? ''}${product.width != null && product.height != null ? ' × ' : ''}${product.height ?? ''} ${unit}`.trim()
+              : null
+        const dimensions = [
+          crossSection,
+          product.thickness_mm != null
+            ? `${product.thickness_mm} mm thick`
+            : null,
+          product.length != null
+            ? `${product.length} ${product.length_unit || unit} long`
+            : null,
+        ].filter((value): value is string => Boolean(value))
 
         return {
           ...product,
@@ -129,6 +174,7 @@ export async function GET(request: NextRequest) {
                 .from('category-images')
                 .getPublicUrl(subcategory.image_path).data.publicUrl
             : null,
+          size_details: standardSize?.size_name || dimensions.join(' · ') || null,
         }
       }),
     })

@@ -174,6 +174,8 @@ data class ApiMaterial(
     val subcategoryName: String? = null,
     @SerializedName("subcategory_image_url")
     val subcategoryImageUrl: String? = null,
+    @SerializedName("size_details")
+    val sizeDetails: String? = null,
     val unit: String?,
     @SerializedName("tracking_method")
     val trackingMethod: String,

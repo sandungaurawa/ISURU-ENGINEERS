@@ -1280,6 +1280,9 @@ private fun MaterialCard(material: CachedMaterialEntity) {
                         .ifBlank { "Uncategorized" },
                     style = MaterialTheme.typography.bodyMedium,
                 )
+                material.sizeDetails?.takeIf(String::isNotBlank)?.let {
+                    Text("Size: $it", style = MaterialTheme.typography.bodyMedium)
+                }
                 Text("Stock: $stock$unit")
                 Text("Tracking: ${material.trackingMethod.replace('_', ' ')}")
                 if (material.reorderLevel > 0 && material.currentStock <= material.reorderLevel) {

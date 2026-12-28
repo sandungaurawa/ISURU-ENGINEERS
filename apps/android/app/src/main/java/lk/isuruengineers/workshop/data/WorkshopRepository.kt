@@ -155,6 +155,7 @@ class WorkshopRepository(
         category = category,
         subcategoryName = subcategoryName,
         subcategoryImageUrl = subcategoryImageUrl,
+        sizeDetails = sizeDetails,
         unit = unit,
         trackingMethod = trackingMethod,
         reorderLevel = reorderLevel,
