@@ -1,6 +1,7 @@
 'use client'
 import { useState, useEffect, useRef, type FormEvent } from 'react'
 import { Boxes, Scissors, Plus, MapPin, ChevronDown, Search } from 'lucide-react'
+import Image from 'next/image'
 import { useLanguage } from '../i18n/language'
 import PieceRegister from './InventoryManagement'
 import LengthInput from './LengthInput'
@@ -20,6 +21,8 @@ type Material = {
   sku: string
   name: string
   category: string | null
+  subcategory_name?: string | null
+  subcategory_image_url?: string | null
   unit: string
   is_active?: boolean
   current_stock: number
@@ -270,16 +273,27 @@ function Stock({ go, manager, initial,reorder }: Props & { manager: boolean }) {
               aria-expanded={selected === m.id}
               onClick={() => select(m.id === selected ? '' : m.id)}
             >
-              <span className="rounded-lg bg-(--brand-sand) p-2 text-(--brand-brown)">
-                <Boxes size={20} />
-              </span>
+              {m.subcategory_image_url ? (
+                <Image
+                  src={m.subcategory_image_url}
+                  alt=""
+                  width={112}
+                  height={112}
+                  unoptimized
+                  className="size-12 shrink-0 rounded-lg border border-(--brand-line) bg-white object-contain sm:size-14"
+                />
+              ) : (
+                <span className="grid size-12 shrink-0 place-items-center rounded-lg bg-(--brand-sand) text-(--brand-brown) sm:size-14">
+                  <Boxes size={20} />
+                </span>
+              )}
               <span className="flex-1 wrap-anywhere">
                 <strong className="block text-base">
                   {m.name}
                   {m.is_active === false && ' · Inactive'}
                 </strong>
                 <span className="text-gray-500">
-                  {[m.sku, m.category, m.rack].filter(Boolean).join(' · ')}
+                  {[m.sku, m.category, m.subcategory_name, m.rack].filter(Boolean).join(' · ')}
                 </span>
               </span>
               <ChevronDown className={selected === m.id ? 'rotate-180' : ''} size={16} />
