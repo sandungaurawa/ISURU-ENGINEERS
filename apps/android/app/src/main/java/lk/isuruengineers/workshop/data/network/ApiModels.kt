@@ -170,6 +170,10 @@ data class ApiMaterial(
     val sku: String?,
     val name: String,
     val category: String?,
+    @SerializedName("subcategory_name")
+    val subcategoryName: String? = null,
+    @SerializedName("subcategory_image_url")
+    val subcategoryImageUrl: String? = null,
     val unit: String?,
     @SerializedName("tracking_method")
     val trackingMethod: String,

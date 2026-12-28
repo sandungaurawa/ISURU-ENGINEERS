@@ -244,7 +244,7 @@ export async function GET(request: Request) {
         const [balanceResult, categoryResult, subcategoryResult, sizeResult] = await Promise.all([
             supabaseAdmin.from('inventory_balances').select('product_id, quantity').in('product_id', productIds),
             categoryIds.length ? supabaseAdmin.from('categories').select('id, name').in('id', categoryIds) : null,
-            subcategoryIds.length ? supabaseAdmin.from('subcategories').select('id, name').in('id', subcategoryIds) : null,
+            subcategoryIds.length ? supabaseAdmin.from('subcategories').select('id, name, image_path').in('id', subcategoryIds) : null,
             standardSizeIds.length ? supabaseAdmin.from('standard_material_sizes').select('id, size_name').in('id', standardSizeIds) : null,
         ]);
 
@@ -275,6 +275,17 @@ export async function GET(request: Request) {
             subcategories.map((item) => [item.id, item.name])
         );
 
+        const subcategoryImageMap = new Map(
+            subcategories.map((item) => [
+                item.id,
+                item.image_path
+                    ? supabaseAdmin.storage
+                          .from('category-images')
+                          .getPublicUrl(item.image_path).data.publicUrl
+                    : null,
+            ])
+        );
+
         const standardSizeMap = new Map(
             standardSizes.map((item) => [item.id, item.size_name])
         );
@@ -292,6 +303,10 @@ export async function GET(request: Request) {
 
             subcategory_name: product.subcategory_id
                 ? subcategoryMap.get(product.subcategory_id) || null
+                : null,
+
+            subcategory_image_url: product.subcategory_id
+                ? subcategoryImageMap.get(product.subcategory_id) || null
                 : null,
 
             standard_size_name: product.standard_material_size_id

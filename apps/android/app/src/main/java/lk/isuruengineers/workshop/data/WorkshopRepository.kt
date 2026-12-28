@@ -153,6 +153,8 @@ class WorkshopRepository(
         sku = sku,
         name = name,
         category = category,
+        subcategoryName = subcategoryName,
+        subcategoryImageUrl = subcategoryImageUrl,
         unit = unit,
         trackingMethod = trackingMethod,
         reorderLevel = reorderLevel,

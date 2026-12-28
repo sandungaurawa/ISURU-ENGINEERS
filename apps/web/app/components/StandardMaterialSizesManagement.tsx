@@ -11,7 +11,9 @@ import {
   Power,
   X,
   Flame,
+  Shapes,
 } from 'lucide-react';
+import Image from 'next/image';
 import { priority, workshopOrder } from '@/lib/workshopMaterials';
 import { convertLength, scale, formatLength } from '@/lib/length';
 import LengthInput from './LengthInput';
@@ -22,12 +24,14 @@ type Subcategory = {
   id: string;
   name: string;
   category_id: string;
+  image_url: string | null;
   is_active: boolean;
 };
 
 type Category = {
   id: string;
   name: string;
+  image_url: string | null;
   is_active: boolean;
   subcategories: Subcategory[];
 };
@@ -161,6 +165,7 @@ export default function StandardMaterialSizesManagement({ userRole }: { userRole
 
   const [selectedCategory, setSelectedCategory] = useState('');
   const [selectedSubcategory, setSelectedSubcategory] = useState('');
+  const [expandedSubcategories, setExpandedSubcategories] = useState<Record<string, boolean>>({});
 
   const [includeInactive, setIncludeInactive] = useState(false);
   const [search, setSearch] = useState('');
@@ -797,9 +802,22 @@ export default function StandardMaterialSizesManagement({ userRole }: { userRole
             open={Boolean(search.trim() || selectedCategory || selectedSubcategory)}
             className="group rounded-2xl border border-(--brand-line) bg-white shadow-sm"
           >
-            <summary className="flex cursor-pointer list-none items-center gap-3 rounded-2xl p-4 hover:bg-stone-50 sm:p-5">
-              <span className="rounded-xl bg-(--brand-sand) p-3 text-(--brand-brown)">
-                {priority(category.name) === 1 ? <Flame size={20} /> : <Layers size={20} />}
+            <summary className="flex cursor-pointer list-none items-center gap-3 rounded-2xl p-3 hover:bg-stone-50 sm:p-4">
+              <span className="relative grid size-16 shrink-0 place-items-center overflow-hidden rounded-xl border border-(--brand-line) bg-(--brand-sand) text-(--brand-brown) sm:size-20">
+                {category.image_url ? (
+                  <Image
+                    src={category.image_url}
+                    alt=""
+                    width={160}
+                    height={160}
+                    unoptimized
+                    className="h-full w-full object-contain"
+                  />
+                ) : priority(category.name) === 1 ? (
+                  <Flame size={26} />
+                ) : (
+                  <Layers size={26} />
+                )}
               </span>
               <span className="min-w-0 flex-1 wrap-anywhere">
                 <strong>{category.name}</strong>
@@ -819,93 +837,140 @@ export default function StandardMaterialSizesManagement({ userRole }: { userRole
                 className="shrink-0 transition-transform group-open:rotate-180"
               />
             </summary>
-            {category.subcategories.map((sub) => (
-              <section key={sub.id} className="border-t border-(--brand-line) p-4 sm:p-5">
-                <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="font-semibold wrap-anywhere">
-                    {sub.name}{' '}
-                    <span className="text-sm font-normal text-stone-500">({sub.sizes.length})</span>
-                  </h3>
-                  {canManage && (
-                    <button className={button} onClick={() => openAddForm(sub.id)}>
-                      <Plus size={15} />
-                      Add size
-                    </button>
-                  )}
-                </div>
-                <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                  {sub.sizes.map((size) => {
-                    const dims = measurements(size);
-                    return (
-                      <article
-                        key={size.id}
-                        className="flex min-w-0 flex-col gap-3 rounded-xl border border-(--brand-line) p-4 wrap-anywhere hover:border-(--brand-brown)"
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <div>
-                            <h4 className="font-semibold">{size.size_name}</h4>
-                            {size.suggested_sku && (
-                              <p className="mt-1 font-mono text-xs font-semibold text-(--brand-brown-dark)">
-                                {size.suggested_sku}
-                              </p>
-                            )}
-                          </div>
-                          <span
-                            className={
-                              'shrink-0 rounded-full px-2 py-1 text-xs font-medium ' +
-                              (size.is_active
-                                ? 'bg-green-50 text-green-800'
-                                : 'bg-stone-100 text-stone-600')
-                            }
+            <div className="space-y-2 border-t border-(--brand-line) bg-stone-50/50 p-3 sm:p-4">
+              {category.subcategories.map((sub) => (
+                <details
+                  key={sub.id}
+                  open={
+                    selectedSubcategory === sub.id ||
+                    Boolean(search.trim()) ||
+                    Boolean(expandedSubcategories[sub.id])
+                  }
+                  onToggle={(event) => {
+                    if (selectedSubcategory !== sub.id && !search.trim()) {
+                      const isOpen = event.currentTarget.open
+                      setExpandedSubcategories((current) => ({
+                        ...current,
+                        [sub.id]: isOpen,
+                      }));
+                    }
+                  }}
+                  className="group/subcategory overflow-hidden rounded-xl border border-(--brand-line) bg-white"
+                >
+                  <summary className="flex cursor-pointer list-none items-center gap-3 p-3 hover:bg-stone-50 sm:p-4">
+                    <span className="relative grid size-14 shrink-0 place-items-center overflow-hidden rounded-lg border border-(--brand-line) bg-(--brand-sand) text-(--brand-brown) sm:size-16">
+                      {sub.image_url ? (
+                        <Image
+                          src={sub.image_url}
+                          alt=""
+                          width={128}
+                          height={128}
+                          unoptimized
+                          className="h-full w-full object-contain"
+                        />
+                      ) : (
+                        <Shapes size={22} />
+                      )}
+                    </span>
+                    <span className="min-w-0 flex-1 wrap-anywhere">
+                      <strong>{sub.name}</strong>
+                      <span className="mt-0.5 block text-xs text-stone-600">
+                        View standard sizes for this material type
+                      </span>
+                    </span>
+                    <span className="shrink-0 rounded-full bg-(--brand-sand) px-2 py-1 text-xs font-semibold">
+                      {sub.sizes.length} sizes
+                    </span>
+                    <ChevronDown
+                      size={18}
+                      className="shrink-0 transition-transform group-open/subcategory:rotate-180"
+                    />
+                  </summary>
+                  <section className="border-t border-(--brand-line) p-4 sm:p-5">
+                    <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="font-semibold wrap-anywhere">Standard sizes for {sub.name}</h3>
+                      {canManage && (
+                        <button className={button} onClick={() => openAddForm(sub.id)}>
+                          <Plus size={15} />
+                          Add size
+                        </button>
+                      )}
+                    </div>
+                    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                      {sub.sizes.map((size) => {
+                        const dims = measurements(size);
+                        return (
+                          <article
+                            key={size.id}
+                            className="flex min-w-0 flex-col gap-3 rounded-xl border border-(--brand-line) p-4 wrap-anywhere hover:border-(--brand-brown)"
                           >
-                            {size.is_active ? 'Active' : 'Inactive'}
-                          </span>
-                        </div>
-                        {dims.length > 0 && (
-                          <dl className="divide-y divide-(--brand-sand) rounded-lg bg-stone-50 px-3 text-sm tabular-nums">
-                            {dims.map(([label, value]) => (
-                              <div
-                                key={label}
-                                className="flex flex-wrap items-baseline justify-between gap-1 py-2"
-                              >
-                                <dt className="text-xs text-stone-600">{label}</dt>
-                                <dd className="font-medium">{value}</dd>
+                            <div className="flex items-start justify-between gap-2">
+                              <div>
+                                <h4 className="font-semibold">{size.size_name}</h4>
+                                {size.suggested_sku && (
+                                  <p className="mt-1 font-mono text-xs font-semibold text-(--brand-brown-dark)">
+                                    {size.suggested_sku}
+                                  </p>
+                                )}
                               </div>
-                            ))}
-                          </dl>
-                        )}
-                        {size.specification && (
-                          <p className="text-sm text-stone-700">
-                            <span className="block text-xs text-stone-500">Specification</span>
-                            {size.specification}
-                          </p>
-                        )}
-                        {canManage && (
-                          <div className="mt-auto flex flex-wrap gap-2 border-t border-(--brand-sand) pt-3">
-                            <button className={button} onClick={() => openEditForm(size)}>
-                              <Pencil size={15} />
-                              Edit
-                            </button>
-                            <button
-                              className={
-                                button +
-                                (size.is_active
-                                  ? ' text-red-700 hover:bg-red-50'
-                                  : ' text-green-800 hover:bg-green-50')
-                              }
-                              onClick={() => toggleStatus(size)}
-                            >
-                              <Power size={15} />
-                              {size.is_active ? 'Deactivate' : 'Activate'}
-                            </button>
-                          </div>
-                        )}
-                      </article>
-                    );
-                  })}
-                </div>
-              </section>
+                              <span
+                                className={
+                                  'shrink-0 rounded-full px-2 py-1 text-xs font-medium ' +
+                                  (size.is_active
+                                    ? 'bg-green-50 text-green-800'
+                                    : 'bg-stone-100 text-stone-600')
+                                }
+                              >
+                                {size.is_active ? 'Active' : 'Inactive'}
+                              </span>
+                            </div>
+                            {dims.length > 0 && (
+                              <dl className="divide-y divide-(--brand-sand) rounded-lg bg-stone-50 px-3 text-sm tabular-nums">
+                                {dims.map(([label, value]) => (
+                                  <div
+                                    key={label}
+                                    className="flex flex-wrap items-baseline justify-between gap-1 py-2"
+                                  >
+                                    <dt className="text-xs text-stone-600">{label}</dt>
+                                    <dd className="font-medium">{value}</dd>
+                                  </div>
+                                ))}
+                            </dl>
+                          )}
+                          {size.specification && (
+                            <p className="text-sm text-stone-700">
+                              <span className="block text-xs text-stone-500">Specification</span>
+                              {size.specification}
+                            </p>
+                          )}
+                          {canManage && (
+                            <div className="mt-auto flex flex-wrap gap-2 border-t border-(--brand-sand) pt-3">
+                              <button className={button} onClick={() => openEditForm(size)}>
+                                <Pencil size={15} />
+                                Edit
+                              </button>
+                              <button
+                                className={
+                                  button +
+                                  (size.is_active
+                                    ? ' text-red-700 hover:bg-red-50'
+                                    : ' text-green-800 hover:bg-green-50')
+                                }
+                                onClick={() => toggleStatus(size)}
+                              >
+                                <Power size={15} />
+                                {size.is_active ? 'Deactivate' : 'Activate'}
+                              </button>
+                            </div>
+                          )}
+                        </article>
+                      );
+                    })}
+                  </div>
+                  </section>
+              </details>
             ))}
+            </div>
           </details>
         ))
       )}

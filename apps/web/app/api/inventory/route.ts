@@ -56,6 +56,35 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ materials: [] })
     }
 
+    const subcategoryIds = [
+      ...new Set(
+        products
+          .map((product) => product.subcategory_id)
+          .filter((id): id is string => Boolean(id))
+      ),
+    ]
+    const subcategoryById = new Map<
+      string,
+      { name: string; image_path: string | null }
+    >()
+    if (subcategoryIds.length) {
+      const { data: subcategories, error: subcategoryError } =
+        await supabaseAdmin
+          .from('subcategories')
+          .select('id, name, image_path')
+          .in('id', subcategoryIds)
+      if (subcategoryError) {
+        console.error('Inventory GET subcategories error:', subcategoryError)
+        return NextResponse.json(
+          { error: 'Failed to load material subcategories.' },
+          { status: 500 }
+        )
+      }
+      for (const subcategory of subcategories ?? []) {
+        subcategoryById.set(subcategory.id, subcategory)
+      }
+    }
+
     const racks=new Map<string,string>()
     if(searchParams.get('racks')==='true'){
       const result=await supabaseAdmin.from('products').select('id,stock_rack').in('id',products.map(p=>p.id)).not('stock_rack','is',null)
@@ -85,11 +114,23 @@ export async function GET(request: NextRequest) {
     )
 
     return NextResponse.json({
-      materials: products.map((product) => ({
-        ...product,
-        rack:racks.get(product.id),
-        current_stock: balanceByProduct.get(product.id) ?? 0,
-      })),
+      materials: products.map((product) => {
+        const subcategory = product.subcategory_id
+          ? subcategoryById.get(product.subcategory_id)
+          : undefined
+
+        return {
+          ...product,
+          rack: racks.get(product.id),
+          current_stock: balanceByProduct.get(product.id) ?? 0,
+          subcategory_name: subcategory?.name ?? null,
+          subcategory_image_url: subcategory?.image_path
+            ? supabaseAdmin.storage
+                .from('category-images')
+                .getPublicUrl(subcategory.image_path).data.publicUrl
+            : null,
+        }
+      }),
     })
   } catch (error) {
     console.error('Inventory GET error:', error)

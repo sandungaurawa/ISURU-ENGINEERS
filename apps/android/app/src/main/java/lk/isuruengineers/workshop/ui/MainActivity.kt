@@ -20,6 +20,7 @@ import androidx.activity.viewModels
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -64,8 +65,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
@@ -79,6 +84,12 @@ import lk.isuruengineers.workshop.data.local.CachedMaterialEntity
 import lk.isuruengineers.workshop.data.local.CachedSupplierEntity
 import lk.isuruengineers.workshop.data.network.LocalNetworkAccess
 import java.text.NumberFormat
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.net.URL
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -1250,14 +1261,73 @@ private fun MaterialCard(material: CachedMaterialEntity) {
     val stock = NumberFormat.getNumberInstance().format(material.currentStock)
     val unit = material.unit?.let { " $it" }.orEmpty()
     Card(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(material.name, style = MaterialTheme.typography.titleMedium)
-            material.sku?.let { Text("Code: $it", style = MaterialTheme.typography.bodySmall) }
-            Text(material.category ?: "Uncategorized")
-            Text("Stock: $stock$unit")
-            Text("Tracking: ${material.trackingMethod.replace('_', ' ')}")
-            if (material.reorderLevel > 0 && material.currentStock <= material.reorderLevel) {
-                Text("Low stock", color = MaterialTheme.colorScheme.error)
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            MaterialThumbnail(
+                imageUrl = material.subcategoryImageUrl,
+                label = material.subcategoryName ?: material.name,
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(material.name, style = MaterialTheme.typography.titleMedium)
+                material.sku?.let { Text("Code: $it", style = MaterialTheme.typography.bodySmall) }
+                Text(
+                    listOfNotNull(material.category, material.subcategoryName)
+                        .distinct()
+                        .joinToString(" · ")
+                        .ifBlank { "Uncategorized" },
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Text("Stock: $stock$unit")
+                Text("Tracking: ${material.trackingMethod.replace('_', ' ')}")
+                if (material.reorderLevel > 0 && material.currentStock <= material.reorderLevel) {
+                    Text("Low stock", color = MaterialTheme.colorScheme.error)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MaterialThumbnail(imageUrl: String?, label: String) {
+    if (imageUrl.isNullOrBlank()) return
+
+    var bitmap by remember(imageUrl) { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(imageUrl) {
+        bitmap = withContext(Dispatchers.IO) {
+            try {
+                URL(imageUrl).openConnection().apply {
+                    connectTimeout = 7_000
+                    readTimeout = 7_000
+                }.getInputStream().use { input -> BitmapFactory.decodeStream(input) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            }
+        }
+    }
+
+    Surface(
+        modifier = Modifier.size(64.dp).clip(RoundedCornerShape(12.dp)),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+    ) {
+        if (bitmap != null) {
+            Image(
+                bitmap = bitmap!!.asImageBitmap(),
+                contentDescription = "$label image",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else {
+            Box(contentAlignment = Alignment.Center) {
+                Text(
+                    label.trim().firstOrNull()?.uppercase() ?: "M",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                )
             }
         }
     }

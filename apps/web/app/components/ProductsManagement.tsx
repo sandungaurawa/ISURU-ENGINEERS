@@ -15,6 +15,7 @@ import {
   X,
   RefreshCw,
 } from 'lucide-react';
+import Image from 'next/image';
 import { priority, workshopOrder } from '@/lib/workshopMaterials';
 import { formatLength } from '@/lib/length';
 import { packages, purchaseSettings } from '@/lib/purchase';
@@ -60,6 +61,7 @@ type Product = {
   subcategory_id: string | null;
   category_name: string | null;
   subcategory_name: string | null;
+  subcategory_image_url: string | null;
   standard_material_size_id: string | null;
   standard_size_name: string | null;
   tracking_method: 'INDIVIDUAL' | 'BULK';
@@ -943,6 +945,16 @@ export default function ProductsManagement({
                 return (
                   <article key={p.id} className="p-4 sm:px-5">
                     <div className="flex flex-wrap items-center gap-3">
+                      {p.subcategory_image_url && (
+                        <Image
+                          src={p.subcategory_image_url}
+                          alt=""
+                          width={128}
+                          height={128}
+                          unoptimized
+                          className="size-14 shrink-0 rounded-xl border border-(--brand-line) bg-white object-contain sm:size-16"
+                        />
+                      )}
                       <div className="min-w-0 flex-[1_1_16rem] wrap-anywhere">
                         <h3 className="font-semibold">{p.name}</h3>
                         <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-stone-600">
